@@ -21,6 +21,15 @@ import Testing
         #expect(first("f gc") == nil)
     }
 
+    @Test func anEmptyQueryNeverListsSuggestions() {
+        let usage = [sample[2].id: Usage(count: 12, last: Date())]
+        for empty in ["", " ", "   \n"] {
+            #expect(SearchQuery(empty).results([sample], usage: usage).isEmpty)
+        }
+        #expect(!SearchQuery("a ").results([sample], usage: usage).isEmpty)
+        #expect(!SearchQuery("f ").results([sample], usage: usage).isEmpty)
+    }
+
     @Test func appNameAlsoFindsItsWindows() {
         let row = SearchItem("42", "Project", "Ghostty    Desk 2", .window(42, 3))
         let found = SearchQuery("ghostty").results([[row], sample], usage: [:])

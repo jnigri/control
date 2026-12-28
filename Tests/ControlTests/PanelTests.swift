@@ -31,26 +31,53 @@ struct PanelTests {
                     SearchItem(path: "/Users/example/Projects/Control/README.md"),
                     SearchItem("window", "Control — main", "Ghostty    Desk 3", .window(32, 99)),
                     SearchItem("command", "Show desk 3", "Control    ⌥3", .command(.show("3")))]
-        panel.present(rows, fresh: true)
         let content = try #require(panel.contentView)
-        content.layoutSubtreeIfNeeded()
         let scroll = try #require(content.subviews.compactMap { $0 as? NSScrollView }.first)
         let table = try #require(scroll.documentView as? NSTableView)
+        let fields = content.subviews.compactMap { $0 as? NSTextField }
+        let field = try #require(fields.first)
+        let bar = panel.frame
+        let fieldTop = bar.minY + field.frame.maxY
+        #expect(bar.height <= 70)
+        #expect(scroll.isHidden && fields.filter { !$0.isHidden }.count == 1)
+        try render(panel, suffix: "-empty.png")
+        field.stringValue = "c"
+        panel.present(rows, fresh: true)
+        content.layoutSubtreeIfNeeded()
+        #expect(!scroll.isHidden)
+        #expect(panel.frame.maxY == bar.maxY)
+        #expect(panel.frame.minY + field.frame.maxY == fieldTop)
         #expect(table.numberOfRows == 4)
         #expect(table.bounds.width > 500)
         let first = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: true))
         #expect(first.bounds.width > 500)
+        try render(panel)
+        let partial = panel.frame.height
+        panel.present(rows + rows, fresh: true)
+        let full = panel.frame.height
+        #expect(full > partial)
+        panel.present(rows + rows + rows, fresh: true)
+        #expect(panel.frame.height == full)
+        panel.present([], fresh: true)
+        #expect(scroll.isHidden && fields.contains { !$0.isHidden && $0.stringValue == "No matches" })
+        panel.clearResults()
+        #expect(panel.frame == bar)
+        #expect(scroll.isHidden && fields.filter { !$0.isHidden }.count == 1)
+        panel.dismiss()
+        #expect(panel.input.isEmpty)
+        #expect(table.numberOfRows == 0)
+    }
+
+    @MainActor private func render(_ panel: SearchPanel, suffix: String = "") throws {
         if let location = ProcessInfo.processInfo.environment["CONTROL_PANEL_IMAGE"] {
+            let content = try #require(panel.contentView)
             panel.effectiveAppearance.performAsCurrentDrawingAppearance {
                 content.layer?.backgroundColor = Asimov.background.cgColor
             }
             let image = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
             content.cacheDisplay(in: content.bounds, to: image)
-            try image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: location))
+            try image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: location + suffix))
         }
-        panel.dismiss()
-        #expect(panel.input.isEmpty)
-        #expect(table.numberOfRows == 0)
     }
 }
 

@@ -145,6 +145,9 @@ excluding app discovery, icon loading, screen drawing and opening the result.
 
 - [ ] Start on the default search shortcut while Raycast owns its usual shortcut. Open
   from the menu bar too. Escape or click outside. Check focus, desk and pointer stay put.
+- [ ] Open search with prior selections in history. Only the search bar should appear.
+  Type a query, press ⌘A and type a replacement. Clear the query during search and
+  verify the bar stays in place and no results reappear.
 - [ ] Add a folder with Settings → Folders. Check creation, rename, move and deletion while
   typing. Search in a second language with a composition window. Verify an inaccessible
   directory is reported and removal drops its results.

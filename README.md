@@ -62,6 +62,9 @@ Set up…**. The menu bar magnifying glass works even when all three keys are ta
 - Return to the setup window to retry, or click **Keep** to save the temporary shortcut.
   Control leaves the other apps’ settings alone.
 
+Search opens as a single bar. Type to see matches, press **⌘A** to replace the query,
+or clear it to collapse the results.
+
 Applications, windows and Control commands are available immediately. To include files,
 choose **Settings → Folders… → Add…** and select folders. The index is local and independent
 of Spotlight. Control searches names and parent paths, skipping hidden and build folders.

@@ -132,6 +132,12 @@ final class Launcher {
         guard active else { return }
         generation += 1
         let version = generation, input = panel.input
+        matching.cancelAllOperations()
+        guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            lastQuery = nil
+            panel.clearResults()
+            return
+        }
         let groups = catalog.groups + [runningApps, windows, commands], counts = usage
         let special = specialResult(input, actions: config.actions ?? [])
         let fresh = lastQuery != input
@@ -139,7 +145,6 @@ final class Launcher {
             lastQuery = nil
             panel.beginQuery()
         }
-        matching.cancelAllOperations()
         let operation = BlockOperation()
         operation.addExecutionBlock { [weak operation, weak self] in
             let rows = special.map { [$0] } ?? SearchQuery(input).results(groups, usage: counts) {

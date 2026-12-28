@@ -144,13 +144,10 @@ struct SearchQuery {
         }
         var hits = [Hit]()
         var included = Set<String>()
-        guard limit > 0 else { return [] }
+        guard limit > 0, scope != .all || !text.isEmpty else { return [] }
         for group in groups {
             for (i, item) in group.enumerated() {
                 if i % 256 == 0 && cancelled() { return [] }
-                if text.isEmpty && scope == .all && usage[item.id] == nil {
-                    if case .file = item.target { continue }
-                }
                 guard let value = score(item) else { continue }
                 if hits.count == limit && value < hits.last!.score { continue }
                 var preference = 0.0

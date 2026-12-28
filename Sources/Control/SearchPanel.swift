@@ -3,7 +3,11 @@ import AppKit
 /// A nonactivating panel can accept text while keeping the previous app frontmost.
 final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
     override var canBecomeKey: Bool { true }
+    private static let barHeight: CGFloat = 64
+    private static let footerHeight: CGFloat = 38
+    private static let maxRows = 8
     private let field = NSTextField()
+    private let scroll = NSScrollView()
     private let table = NSTableView()
     private let hint = label("", size: 12, color: Asimov.muted)
     private var selection = Selection()
@@ -18,7 +22,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     var input: String { field.stringValue }
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: 458),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: Self.barHeight),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         delegate = self
         isReleasedWhenClosed = false
@@ -36,9 +40,11 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         let icon = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
         icon.contentTintColor = Asimov.accent
         icon.symbolConfiguration = .init(pointSize: 20, weight: .medium)
-        icon.frame = NSRect(x: 20, y: 416, width: 24, height: 24)
+        icon.frame = NSRect(x: 20, y: 20, width: 24, height: 24)
+        icon.autoresizingMask = .minYMargin
         card.addSubview(icon)
-        field.frame = NSRect(x: 56, y: 411, width: 560, height: 32)
+        field.frame = NSRect(x: 56, y: 15, width: 560, height: 32)
+        field.autoresizingMask = .minYMargin
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -49,7 +55,8 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         field.delegate = self
         field.isAutomaticTextCompletionEnabled = false
         card.addSubview(field)
-        let scroll = NSScrollView(frame: NSRect(x: 10, y: 38, width: 620, height: 360))
+        scroll.frame = NSRect(x: 10, y: Self.footerHeight, width: 620, height: 0)
+        scroll.isHidden = true
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
@@ -72,14 +79,34 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         card.addSubview(scroll)
         hint.frame = NSRect(x: 22, y: 10, width: 594, height: 18)
         hint.lineBreakMode = .byTruncatingMiddle
+        hint.isHidden = true
         card.addSubview(hint)
+    }
+
+    private var rowPitch: CGFloat { table.rowHeight + table.intercellSpacing.height }
+
+    // Keep the text insertion point still as results appear or disappear.
+    private func resizeToRows(_ count: Int?) {
+        let rows = min(count ?? 0, Self.maxRows)
+        let listHeight = CGFloat(rows) * rowPitch
+        let height = Self.barHeight + listHeight + (count == nil ? 0 : Self.footerHeight)
+        if height != frame.height {
+            var rect = frame
+            rect.origin.y = rect.maxY - height
+            rect.size.height = height
+            setFrame(rect, display: false)
+        }
+        scroll.frame.size.height = listHeight
+        scroll.isHidden = rows == 0
+        hint.isHidden = count == nil
     }
 
     func show() {
         let area = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame
         if let area {
-            setFrameOrigin(NSPoint(x: area.midX - frame.width / 2,
-                                   y: area.minY + max(0, (area.height - frame.height) * 0.6)))
+            let fullHeight = Self.barHeight + CGFloat(Self.maxRows) * rowPitch + Self.footerHeight
+            let top = min(area.maxY, area.minY + max(fullHeight, area.height * 0.69))
+            setFrameTopLeftPoint(NSPoint(x: area.midX - frame.width / 2, y: top))
         }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             contentView?.layer?.backgroundColor = Asimov.background.cgColor
@@ -96,6 +123,10 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         outside = nil
         orderOut(nil)
         field.stringValue = ""
+        clearResults()
+    }
+
+    func clearResults() {
         selection = Selection()
         actions = []
         waiting = false
@@ -103,6 +134,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         queuedMovement = 0
         hint.stringValue = ""
         table.reloadData()
+        resizeToRows(nil)
     }
 
     func windowDidResignKey(_ notification: Notification) { launcher.close() }
@@ -128,7 +160,9 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
 
     private func redraw() {
+        // Resizing the clip view can synchronously ask for newly visible rows.
         table.reloadData()
+        resizeToRows(actions.isEmpty ? selection.items.count : actions.count)
         if !actions.isEmpty {
             table.scrollRowToVisible(actionIndex)
             hint.stringValue = "Esc  Back       ↩  Run       Force Quit discards unsaved work"
@@ -190,7 +224,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
                     actionIndex = min(actions.count - 1, max(0, actionIndex + movement))
                     redraw()
                 } else if waiting { queuedMovement += movement }
-                else { selection.move(movement); redraw() }
+                else if !selection.items.isEmpty { selection.move(movement); redraw() }
                 return
             case 36, 76: accept(cmd ? .reveal : .open); return
             case 8 where cmd && event.modifierFlags.contains(.shift): accept(.copy); return
