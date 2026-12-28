@@ -1,5 +1,4 @@
 import Carbon
-
 import AppKit
 
 // The fixed Option shortcuts remain available if a custom binding fails.
@@ -108,11 +107,60 @@ func bindings(_ settings: Config) throws -> [Chord: Binding] {
         }
         result[chord] = binding
     }
-    if !settings.launcherKey.isEmpty { try add(settings.launcherKey, .search) }
     for action in settings.actions ?? [] {
         if let key = action.key { try add(key, .action(action)) }
     }
+    // An existing action on Command-Space predates the new default. Let it keep its key.
+    if !settings.launcherKey.isEmpty {
+        let chord = try Chord(settings.launcherKey)
+        if settings.searchKey != nil || result[chord] == nil { try add(settings.launcherKey, .search) }
+    }
     return result
+}
+
+struct SearchShortcut: Equatable {
+    static let primary = Chord(kVK_Space, cmdKey)
+    static let choices = ["cmd+space", "cmd+shift+space", "ctrl+cmd+shift+space"]
+    var active: String?
+    var conflict = false
+
+    var title: String {
+        guard let active else { return "Menu only" }
+        return active.lowercased().components(separatedBy: "+").map { part in
+            switch part {
+            case "cmd": "⌘"
+            case "ctrl": "⌃"
+            case "opt", "option": "⌥"
+            case "shift": "⇧"
+            case "space": "Space"
+            case "hyper": "⌃⌥⇧⌘"
+            default: part.uppercased()
+            }
+        }.joined()
+    }
+
+    static func select(occupied: Set<Chord>, claim: (Chord) -> Bool) -> SearchShortcut {
+        for name in choices {
+            guard let chord = try? Chord(name), !occupied.contains(chord), claim(chord) else { continue }
+            return SearchShortcut(active: name, conflict: chord != primary)
+        }
+        return SearchShortcut(active: nil, conflict: true)
+    }
+}
+
+private(set) var searchShortcut = SearchShortcut()
+
+/// macOS can reserve a key even if a normal Carbon registration would succeed.
+private func reservedShortcuts() -> Set<Chord> {
+    var array: Unmanaged<CFArray>?
+    guard CopySymbolicHotKeys(&array) == noErr,
+          let items = array?.takeRetainedValue() as? [[String: Any]] else { return [] }
+    return Set(items.compactMap { item in
+        guard item[kHISymbolicHotKeyEnabled] as? Bool == true,
+              let code = item[kHISymbolicHotKeyCode] as? Int,
+              let flags = item[kHISymbolicHotKeyModifiers] as? Int else { return nil }
+        return Chord(code, flags)
+    })
 }
 
 private var registered = [Chord: (UInt32, EventHotKeyRef)]()
@@ -122,11 +170,12 @@ private var globeTap: CFMachPort?
 private var globeActions = [Chord: Binding]()
 private var consumed = Set<Int>()
 
-private func register(_ chord: Chord) throws -> (UInt32, EventHotKeyRef) {
+private func register(_ chord: Chord, exclusive: Bool = false) throws -> (UInt32, EventHotKeyRef) {
     nextKeyID += 1
     var ref: EventHotKeyRef?
     let status = RegisterEventHotKey(UInt32(chord.code), UInt32(chord.flags),
-                                     EventHotKeyID(signature: 0, id: nextKeyID), GetEventDispatcherTarget(), 0, &ref)
+                                     EventHotKeyID(signature: 0, id: nextKeyID), GetEventDispatcherTarget(),
+                                     exclusive ? UInt32(kEventHotKeyExclusive) : 0, &ref)
     guard status == noErr, let ref else { throw CommandError("Shortcut unavailable (Carbon \(status))") }
     return (nextKeyID, ref)
 }
@@ -148,12 +197,26 @@ func listenForKeys() {
 
 // Claim new keys before releasing old ones. Reassigning an existing chord needs no OS call.
 func updateBindings(_ settings: Config) throws {
-    let next = try bindings(settings)
+    var next = try bindings(settings)
+    var resolved = SearchShortcut(active: settings.launcherKey.isEmpty ? nil : settings.launcherKey)
     var added = [Chord: (UInt32, EventHotKeyRef)]()
+    if (try? Chord(settings.launcherKey)) == SearchShortcut.primary {
+        if case .search = next[SearchShortcut.primary] { next[SearchShortcut.primary] = nil }
+        let reserved = reservedShortcuts().subtracting(registered.keys)
+        resolved = SearchShortcut.select(occupied: reserved.union(next.keys)) { chord in
+            if registered[chord] != nil { return true }
+            guard let ref = try? register(chord, exclusive: true) else { return false }
+            added[chord] = ref
+            return true
+        }
+        if let name = resolved.active { next[try Chord(name)] = .search }
+    }
     do {
-        for (chord, action) in next where !chord.usesGlobe && registered[chord] == nil {
-            do { added[chord] = try register(chord) }
-            catch {
+        for (chord, action) in next where !chord.usesGlobe && registered[chord] == nil && added[chord] == nil {
+            do {
+                if case .search = action { added[chord] = try register(chord, exclusive: true) }
+                else { added[chord] = try register(chord) }
+            } catch {
                 var name = settings.launcherKey
                 if case .action(let value) = action { name = value.key ?? value.name }
                 throw CommandError("Shortcut unavailable: \(name). Previous shortcuts are still active.")
@@ -176,6 +239,7 @@ func updateBindings(_ settings: Config) throws {
         registered[chord] = nil
         handlers[id] = nil
     }
+    searchShortcut = resolved
     registered.merge(added) { _, new in new }
     for (chord, (id, _)) in registered { handlers[id] = next[chord] }
 }

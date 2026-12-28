@@ -170,3 +170,10 @@ excluding app discovery, icon loading, screen drawing and opening the result.
 - [ ] Search for a disposable app with no unsaved work. Press ⌘K. Only a running app
   should show Quit and Force Quit. Escape returns to the original results. Reopen actions
   and click Force Quit. Check that the selected instance closes and no other app does.
+- [ ] With no searchKey override and ⌘Space free, verify it opens and closes Control.
+  With Spotlight or Raycast using it, check the conflict window offers a working fallback.
+  Check the menu-only case with both fallback keys taken. Verify the setup button is
+  reachable in Settings and the magnifying glass still opens search.
+- [ ] Open Keyboard Shortcuts or Raycast preferences from setup. Free ⌘Space, then return.
+  Control should claim it, release the temporary shortcut and show the success screen.
+  Repeat with Keep and verify the chosen backup persists after restart.

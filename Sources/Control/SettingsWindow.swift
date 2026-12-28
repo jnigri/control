@@ -11,6 +11,7 @@ final class SettingsWindow: NSObject {
                                                          target: self, action: #selector(selectPointerPosition))
     private let logSwitch = NSSwitch()
     private let folder = label("", size: 12, color: Asimov.text, mono: true)
+    private let activeKey = label("", size: 13, color: Asimov.accent)
     private let catalogStatus = label("", size: 12, color: Asimov.muted)
     private let pendingQuits = label("", size: 12, color: Asimov.text)
     private let pauseSwitch = NSSwitch()
@@ -93,6 +94,8 @@ final class SettingsWindow: NSObject {
         let rows: [NSView] = [
             title("SEARCH AND AUTO QUIT"),
             Group([
+                line([name("Open search"), space(), activeKey,
+                      TextButton("Set up…") { shortcutSetup.show() }]),
                 line([catalogStatus, space(),
                       TextButton("Folders…") { [unowned self] in searchFolders() },
                       TextButton("Reset ranking") { launcher.resetHistory() }]),
@@ -154,6 +157,7 @@ final class SettingsWindow: NSObject {
 
     /// Show the settings in use.
     func updateLauncher() {
+        activeKey.stringValue = searchShortcut.title + (searchShortcut.conflict ? " · Temporary" : "")
         catalogStatus.stringValue = launcher.catalog.status
         catalogStatus.toolTip = launcher.catalog.status
         pauseSwitch.state = config.pauseAutoQuit == true ? .on : .off

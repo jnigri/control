@@ -11,7 +11,7 @@
 
 ---
 
-- **Command + Shift + Space** opens [Search](#search). Find apps, files, windows on other desks and commands.
+- **Command + Space** opens [Search](#search). Find apps, files, windows on other desks and commands.
 - Windows **tile on their own**: a new window splits the focused one, a closed one gives its space back.
 - Every window lives on a **desk**. The main monitor shows one desk at a time. Each extra monitor **takes a desk for itself**: the first one desk 0, the next one 9, then 8, down to 2.
 - Pick a window on another desk, with Command + Tab, the Dock or Command + `, and **its desk comes on screen**.
@@ -29,7 +29,7 @@
 
 | Key                       | Action                         |
 | ------------------------- | ------------------------------ |
-| Command + Shift + Space | Open or close Search |
+| Command + Space | Open or close Search |
 | Option + desk key         | Show desk, or focus it if already visible |
 | Option + Shift + desk key | Send window to desk            |
 | Option + Tab              | Previous desk                  |
@@ -51,7 +51,17 @@ Desk 1 is always for the main monitor.
 
 ## Search
 
-Press **Command + Shift + Space** or click the magnifying glass in the menu bar panel.
+Press **Command + Space** or click the magnifying glass in the menu bar panel.
+If another app has ⌘Space, Control tries ⌘⇧Space, then ⌃⌘⇧Space. The first time this
+happens, a setup window shows the active shortcut. Reopen it from **Settings → Open search →
+Set up…**. The menu bar magnifying glass works even when all three keys are taken.
+
+- **Spotlight** opens Keyboard Shortcuts. Select Spotlight in the sidebar and turn off
+  “Show Spotlight search” or assign it a different shortcut.
+- **Raycast** opens its preferences. In General, change Raycast Hotkey.
+- Return to the setup window to retry, or click **Keep** to save the temporary shortcut.
+  Control leaves the other apps’ settings alone.
+
 Applications, windows and Control commands are available immediately. To include files,
 choose **Settings → Folders… → Add…** and select folders. The index is local and independent
 of Spotlight. Control searches names and parent paths, skipping hidden and build folders.
@@ -77,7 +87,7 @@ five-minute Auto Quit rule for Calculator. The script path and Apple Shortcut na
 
 ```json
 {
-  "searchKey": "cmd+shift+space",
+  "searchKey": "cmd+space",
   "searchFolders": { "~/Projects": ["scratch"], "~/Downloads": [] },
   "actions": [
     { "name": "Safari", "kind": "app", "target": "com.apple.Safari", "key": "fn+s" },
@@ -99,7 +109,7 @@ with a physical US letter, digit, space, tab, return, slash, minus, equal, comma
 Direct Globe bindings enable a keyboard event tap that handles only configured combinations.
 They leave Globe alone when tapped. If another tool turns Globe into Hyper, use `hyper`.
 Some combinations are reserved by macOS. Check Settings after Sync for conflicts.
-Set `searchKey` to an empty string for menu-only access, or `cmd+space` after freeing it.
+Set `searchKey` to an empty string for menu-only access. Custom choices override the default.
 
 **Actions.** Give each a unique name. Aliases rank first. Web aliases take a query after a
 space, such as `ddg swift`. Scripts must be trusted executables. They run with your permissions,

@@ -46,4 +46,5 @@ loadSavedDesks()
 syncConfig()
 
 refresh()
+DispatchQueue.main.async { shortcutSetup.offerIfNeeded() }
 app.run()

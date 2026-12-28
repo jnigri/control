@@ -22,7 +22,7 @@ struct Config: Codable, Equatable {
     var autoQuit: [String: Int]?
     var pauseAutoQuit: Bool?
     var keepVisible: Bool?
-    var launcherKey: String { searchKey ?? "cmd+shift+space" }
+    var launcherKey: String { searchKey ?? "cmd+space" }
 
     init() {}
 

@@ -26,8 +26,8 @@ includes a local filename index. Later milestones can ship separately.
 ### Open an app or file from the keyboard
 
 - [x] **1.1** Add a search panel and a configurable shortcut. Focus the input immediately.
-  Support arrows, Return, Escape and click outside. Leave ⌘Space available to Raycast or
-  Spotlight until the user assigns it to Control.
+  Support arrows, Return, Escape and click outside. Prefer ⌘Space and offer a temporary shortcut
+  and guided setup if it is taken.
 - [x] **1.2** List apps from system, shared and user Applications folders and files from
   one selected folder. Show icons and enough of the parent path to tell duplicates apart.
 - [x] **1.3** Open files in their default apps and folders in Finder. For apps, focus an
@@ -126,5 +126,4 @@ No personal bindings, search folders or Auto Quit rules are installed by a check
   checks to [TESTING.md](TESTING.md) as each milestone ships.
 - [ ] Move one shortcut or Auto Quit rule at a time. Disable its equivalent in Raycast.
 - [ ] Complete a workday with Raycast quit. List any daily commands still requiring it here.
-- [ ] Transfer ⌘Space once local search passes the comparison and daily workflows work.
-  Verify the old launcher shortcut can be restored.
+- [x] Show the active search shortcut, link to Spotlight and Raycast settings and retry ⌘Space.

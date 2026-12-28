@@ -68,11 +68,18 @@ final class MenuBar: NSObject {
     /// Build the panel: the desks or the layouts to go back to, then the buttons.
     func render() {
         var rows = showingHistory ? historyRows() : deskRows()
+        if searchShortcut.conflict && !showingHistory {
+            rows.append(separator())
+            rows.append(Row([label("Set up ⌘Space…", size: 12, color: Asimov.accent)]) { [unowned self] in
+                close()
+                shortcutSetup.show()
+            })
+        }
         rows.append(separator())
         let space = NSView()
         space.setContentHuggingPriority(.defaultLow, for: .horizontal)
         rows.append(Row([space,
-                         IconButton("magnifyingglass", help: "Search apps, files and windows") { [unowned self] in
+                         IconButton("magnifyingglass", help: "Search · " + searchShortcut.title) { [unowned self] in
                              close()
                              launcher.toggle()
                          },
