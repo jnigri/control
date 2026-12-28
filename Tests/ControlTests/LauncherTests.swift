@@ -30,6 +30,38 @@ import Testing
         #expect(!SearchQuery("f ").results([sample], usage: usage).isEmpty)
     }
 
+    @Test func runningAppsLeadPartialMatchesButRespectExactQueries() {
+        let chrome = RunningApp(path: sample[0].id, bundle: "com.google.Chrome", pid: 42) { _ in false }
+        let live = RunningApps([chrome])
+        let prefix = SearchItem(path: "/Applications/Chronicle.app")
+        let copy = SearchItem(path: "/Other/Google Chrome.app")
+        let alias = LauncherAction(name: "New tab", kind: .command, target: "menu", alias: "chr").item
+        let exact = SearchItem(path: "/tmp/chr")
+        let group = [prefix, copy] + sample
+        let query = SearchQuery("chr")
+        let matches = query.results([group], usage: [:], running: live)
+        #expect(matches.map(\.id) == [chrome.path, prefix.id, copy.id])
+        #expect(matches.map(\.isRunning) == [true, false, false])
+        #expect(query.results([group], usage: [:]).first?.id == prefix.id)
+        let ranked = query.results([group, [alias, exact]], usage: [:], running: live)
+        #expect(ranked.prefix(3).map(\.id) == [alias.id, exact.id, chrome.path])
+        #expect(SearchQuery("f chr").results([group], usage: [:], running: live).isEmpty)
+        #expect(SearchQuery("unrelated").results([group], usage: [:], running: live).isEmpty)
+        #expect(SearchQuery("").results([group], usage: [:], running: live).isEmpty)
+    }
+
+    @Test func runningAppsOutsideTheIndexAndConfiguredByBundle() {
+        let app = RunningApp(path: "/Other/Ghostty.app", bundle: "test.ghostty", pid: 22) { _ in false }
+        let live = RunningApps([app, app])
+        let prefix = SearchItem(path: "/Applications/Ghsty Studio.app")
+        let alias = LauncherAction(name: "Terminal", kind: .app, target: "test.ghostty").item
+        let rows = SearchQuery("ghsty").results([[prefix]], usage: [:], running: live, limit: 1)
+        #expect(rows.map(\.id) == [app.path])
+        let terminal = SearchQuery("a term").results([[alias]], usage: [:], running: live)
+        #expect(terminal.first?.isRunning == true)
+        #expect(SearchQuery("term").results([terminal], usage: [:]).first?.isRunning == false)
+    }
+
     @Test func appNameAlsoFindsItsWindows() {
         let row = SearchItem("42", "Project", "Ghostty    Desk 2", .window(42, 3))
         let found = SearchQuery("ghostty").results([[row], sample], usage: [:])

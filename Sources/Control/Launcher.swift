@@ -40,7 +40,7 @@ final class Launcher {
     private lazy var panel = SearchPanel()
     private var commands = [SearchItem]()
     private var windows = [SearchItem]()
-    private var runningApps = [SearchItem]()
+    private var runningApps = RunningApps([])
     private let matching = OperationQueue()
     private let titles = OperationQueue()
     private let historyKey = "launcherSelections"
@@ -80,11 +80,15 @@ final class Launcher {
         menuBar.close()
         active = true
         session += 1
-        // Include apps outside the indexed folders, even if they have no windows.
-        runningApps = RunningApp.snapshot().map { SearchItem(path: $0.path) }
         panel.show()
-        search()
+        appsChanged()
         loadWindows()
+    }
+
+    func appsChanged() {
+        guard active else { return }
+        runningApps = RunningApps(RunningApp.snapshot())
+        search()
     }
 
     func close() {
@@ -96,7 +100,7 @@ final class Launcher {
         matching.cancelAllOperations()
         titles.cancelAllOperations()
         windows = []
-        runningApps = []
+        runningApps = RunningApps([])
         panel.dismiss()
     }
 
@@ -138,7 +142,7 @@ final class Launcher {
             panel.clearResults()
             return
         }
-        let groups = catalog.groups + [runningApps, windows, commands], counts = usage
+        let groups = catalog.groups + [windows, commands], counts = usage, running = runningApps
         let special = specialResult(input, actions: config.actions ?? [])
         let fresh = lastQuery != input
         if fresh {
@@ -147,7 +151,7 @@ final class Launcher {
         }
         let operation = BlockOperation()
         operation.addExecutionBlock { [weak operation, weak self] in
-            let rows = special.map { [$0] } ?? SearchQuery(input).results(groups, usage: counts) {
+            let rows = special.map { [$0] } ?? SearchQuery(input).results(groups, usage: counts, running: running) {
                 operation?.isCancelled != false
             }
             DispatchQueue.main.async {

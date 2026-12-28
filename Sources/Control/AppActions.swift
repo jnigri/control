@@ -20,6 +20,27 @@ struct RunningApp {
     }
 }
 
+// Only send value types to the matching queue. Path distinguishes separate copies of an app.
+struct RunningApps {
+    let items: [SearchItem]
+    private let paths: Set<String>
+    private let bundles: Set<String>
+
+    init(_ apps: [RunningApp]) {
+        paths = Set(apps.map(\.path))
+        bundles = Set(apps.compactMap(\.bundle))
+        items = paths.map(SearchItem.init(path:))
+    }
+
+    func contains(_ target: Destination) -> Bool {
+        switch target {
+        case .app(let path): paths.contains(path)
+        case .configured(let action): action.kind == .app && bundles.contains(action.target)
+        default: false
+        }
+    }
+}
+
 extension SearchItem {
     var isApplication: Bool {
         switch target {

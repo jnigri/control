@@ -28,7 +28,8 @@ refresh loop. Serve queries from the latest available snapshot. Watch configured
 changes and rescan affected folders after missed events. A partial scan must never replace a
 complete index with an empty one because a folder was temporarily inaccessible.
 
-**Ranking.** Prefer exact names, prefixes and word initials. Use fuzzy matches and parent
+**Ranking.** Prefer exact aliases and names. Among partial matches, put running apps first,
+then sort by prefixes, word initials and other matches. Use fuzzy matches and parent
 folders to narrow the results. An exact filename should outrank an incidental match in a
 long path. Use selection history to break close ties. Preserve the selected item's identity
 when the list refreshes. If it disappears, prevent Return from opening an unrelated item.

@@ -50,6 +50,10 @@ func watchEvents() {
                           (NSWorkspace.activeSpaceDidChangeNotification, "space")] {
         workspace.addObserver(forName: name, object: nil, queue: .main) { note in
             log(event, appLog(note))
+            if name == NSWorkspace.didLaunchApplicationNotification ||
+                name == NSWorkspace.didTerminateApplicationNotification {
+                launcher.appsChanged()
+            }
             scheduleRefresh()
         }
     }

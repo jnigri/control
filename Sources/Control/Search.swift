@@ -24,6 +24,7 @@ struct SearchItem {
     let key: String
     let initials: String
     let parent: String
+    var isRunning = false
 
     init(_ id: String, _ name: String, _ detail: String, _ target: Destination, alias: String = "") {
         self.id = id
@@ -79,16 +80,17 @@ struct SearchQuery {
 
     // Only fall back to a path match when another token matches the name.
     func score(_ item: SearchItem) -> Int? {
-        let app: Bool
-        switch item.target {
-        case .app: guard scope != .files else { return nil }; app = true
-        case .file: guard scope != .apps else { return nil }; app = false
-        default: guard scope == .all else { return nil }; app = false
+        let app = item.isApplication
+        switch scope {
+        case .files: guard case .file = item.target else { return nil }
+        case .apps: guard app else { return nil }
+        case .all: break
         }
         if text.isEmpty { return 0 }
-        if item.alias == text { return 1200 }
+        // Partial matches stay below 1000, leaving the next band for running apps.
+        if item.alias == text { return 2200 }
         let name = item.key
-        if name == text { return 1100 }
+        if name == text { return 2100 }
         if name.hasPrefix(text) { return app ? 955 : 950 }
         if item.initials == text { return 930 }
         if !item.alias.isEmpty && item.alias.hasPrefix(text) { return 900 }
@@ -128,14 +130,15 @@ struct SearchQuery {
         return nil
     }
 
-    func results(_ groups: [[SearchItem]], usage: [String: Usage], now: Date = Date(),
-                 limit: Int = 50, cancelled: () -> Bool = { false }) -> [SearchItem] {
+    func results(_ groups: [[SearchItem]], usage: [String: Usage], running: RunningApps = RunningApps([]),
+                 now: Date = Date(), limit: Int = 50, cancelled: () -> Bool = { false }) -> [SearchItem] {
         struct Hit {
             let item: SearchItem
             let score: Int
             let preference: Double
             func beats(_ other: Hit) -> Bool {
                 if score != other.score { return score > other.score }
+                if item.isRunning != other.item.isRunning { return item.isRunning }
                 if preference != other.preference { return preference > other.preference }
                 if item.key.utf8.count != other.item.key.utf8.count { return item.key.utf8.count < other.item.key.utf8.count }
                 if item.key != other.item.key { return item.key < other.item.key }
@@ -145,10 +148,14 @@ struct SearchQuery {
         var hits = [Hit]()
         var included = Set<String>()
         guard limit > 0, scope != .all || !text.isEmpty else { return [] }
-        for group in groups {
-            for (i, item) in group.enumerated() {
+        // Include running apps outside the indexed roots, even if they have no windows.
+        for group in [running.items] + groups {
+            for (i, entry) in group.enumerated() {
                 if i % 256 == 0 && cancelled() { return [] }
-                guard let value = score(item) else { continue }
+                guard var value = score(entry) else { continue }
+                var item = entry
+                item.isRunning = running.contains(item.target)
+                if item.isRunning && value < 1000 { value += 1000 }
                 if hits.count == limit && value < hits.last!.score { continue }
                 var preference = 0.0
                 if let use = usage[item.id] {
