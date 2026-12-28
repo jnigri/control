@@ -6,7 +6,7 @@
 
 <p align="center">
   A small tiling window manager for macOS.<br>
-  No config file, no macOS Spaces, no System Integrity Protection changes. About 1,600 lines of Swift you can read.
+  No config file, no macOS Spaces, no System Integrity Protection changes.
 </p>
 
 ---
@@ -34,11 +34,14 @@
 | Option + H/J/K/L          | Focus left/down/up/right       |
 | Option + Shift + H/J/K/L  | Swap with neighbor, or move to the monitor that way |
 | Option + Minus / Equal    | Shrink / grow                  |
-| Option + Shift + F        | Toggle fullscreen              |
+| Option + Shift + Enter    | Fill the desk / restore the tile |
 | Option + Shift + Space    | Toggle floating                |
 | Option + Slash            | Open or close the menu bar panel: every desk and its apps |
 
 Desk keys: 0–9 and every letter except F, H, J, K, L.
+
+Use the main Return key for Enter. Option + Shift + Enter fills the desk without switching macOS Spaces.
+Press it again to restore the tile.
 
 With a second monitor plugged in, desk 0 is on it: Option + 0 gives it the focus, and Option + Shift + 0
 sends the focused window there. A third monitor takes desk 9, and so on: nine extra monitors at most.

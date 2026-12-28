@@ -42,7 +42,8 @@ The tests assume moving the pointer works and does not get in the way of the mou
 - [ ] Option + L to another window of the same app (two terminal windows). The pointer follows.
 - [ ] Show an empty desk. The pointer goes to the middle of the screen.
 - [ ] With the pointer in the left one of two tiles, show a desk with one window. The pointer goes to its middle.
-- [ ] Option + Shift + F, twice. The pointer goes to the middle of the window each time.
+- [ ] Option + Shift + Enter (Return), twice. The window fills the desk, then returns to its tile. The pointer follows both times.
+- [ ] With Rex focused, Command + Shift + Enter zooms a pane inside Rex. Option + Shift + Enter zooms the whole Rex window in Control. Option + Shift + F leaves the tiles alone.
 - [ ] Click another app in the Dock. The pointer jumps to its window.
 - [ ] Close a window. The pointer stays where it was.
 

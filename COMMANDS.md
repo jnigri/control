@@ -36,7 +36,7 @@ Each command is a few words. Quote a word that has spaces in it: `control focus 
 | `focus title <text>`            | Focus a window whose title contains the text. Any case.                     |
 | `swap left\|down\|up\|right`     | Trade places with the neighbor that way, or move to the monitor that way. Option + Shift + H/J/K/L. |
 | `grow`, `shrink`                | Move the split next to the focused window. Option + Equal / Minus.          |
-| `fullscreen`                    | The focused window covers its desk, or stops covering it. Option + Shift + F. |
+| `fullscreen`                    | The focused window covers its desk, or stops covering it. Option + Shift + Enter. |
 | `float`                         | Float the focused window, or tile it again. Option + Shift + Space.         |
 | `menu`                          | Open the menu bar panel, with every desk and its apps, or close it. Option + Slash. |
 | `ls`                            | The desks in use and their windows, for people.                             |

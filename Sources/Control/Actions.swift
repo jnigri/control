@@ -179,7 +179,7 @@ func resize(by step: CGFloat) {
     arrange()
 }
 
-/// Option + Shift + F: the focused tiled window covers the whole desk, or stops covering it.
+/// Option + Shift + Enter: the focused tiled window covers the whole desk, or stops covering it.
 func toggleFullscreen() {
     guard let (window, desk) = focusedOnDesk(), desk.leaf(of: window) != nil else { return }
     desk.fullscreen = desk.fullscreen == window ? nil : window

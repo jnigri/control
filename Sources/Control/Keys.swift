@@ -5,18 +5,54 @@ import Carbon
 
 private var commands: [UInt32: Command] = [:]
 
-/// Run `command` when Option + key (or Option + Shift + key) is pressed.
-func bind(_ key: String, shift: Bool = false, _ command: Command) {
-    let id = UInt32(commands.count + 1)
-    commands[id] = command
-    let modifiers = optionKey | (shift ? shiftKey : 0)
-    var ref: EventHotKeyRef?
-    RegisterEventHotKey(UInt32(keyCodes[key]!), UInt32(modifiers), EventHotKeyID(signature: 0, id: id),
-                        GetEventDispatcherTarget(), 0, &ref)
+/// Option is common to every shortcut. Keep the table separate from Carbon registration
+/// so the tests can check the actual physical keys without claiming them.
+struct Shortcut {
+    let code: Int
+    let shift: Bool
+    let command: Command
+
+    init(_ code: Int, shift: Bool = false, _ command: Command) {
+        self.code = code
+        self.shift = shift
+        self.command = command
+    }
 }
+
+let shortcuts: [Shortcut] = {
+    var keys = [
+        Shortcut(kVK_Tab, .showPrevious),
+        Shortcut(kVK_ANSI_Minus, .shrink),
+        Shortcut(kVK_ANSI_Equal, .grow),
+        Shortcut(kVK_Return, shift: true, .fullscreen),
+        Shortcut(kVK_Space, shift: true, .float),
+        Shortcut(kVK_ANSI_Slash, .menu),
+    ]
+    for key in deskKeys {
+        keys.append(Shortcut(keyCodes[key]!, .show(key)))
+        keys.append(Shortcut(keyCodes[key]!, shift: true, .send(key)))
+    }
+    for (code, direction) in [(kVK_ANSI_H, Direction.left), (kVK_ANSI_J, .down), (kVK_ANSI_K, .up), (kVK_ANSI_L, .right)] {
+        keys.append(Shortcut(code, .focus(direction)))
+        keys.append(Shortcut(code, shift: true, .swap(direction)))
+    }
+    return keys
+}()
 
 /// Install one handler for all shortcuts. It looks up the command by the shortcut's id.
 func listenForKeys() {
+    for (index, key) in shortcuts.enumerated() {
+        let id = UInt32(index + 1)
+        let modifiers = optionKey | (key.shift ? shiftKey : 0)
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(UInt32(key.code), UInt32(modifiers), EventHotKeyID(signature: 0, id: id),
+                                         GetEventDispatcherTarget(), 0, &ref)
+        if status == noErr {
+            commands[id] = key.command
+        } else {
+            print("Cannot register shortcut for \(key.command) (Carbon error \(status)).")
+        }
+    }
     var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(GetEventDispatcherTarget(), { _, event, _ in
         var id = EventHotKeyID()
@@ -36,6 +72,5 @@ private let keyCodes: [String: Int] = [
     "K": kVK_ANSI_K, "L": kVK_ANSI_L, "M": kVK_ANSI_M, "N": kVK_ANSI_N, "O": kVK_ANSI_O,
     "P": kVK_ANSI_P, "Q": kVK_ANSI_Q, "R": kVK_ANSI_R, "S": kVK_ANSI_S, "T": kVK_ANSI_T,
     "U": kVK_ANSI_U, "V": kVK_ANSI_V, "W": kVK_ANSI_W, "X": kVK_ANSI_X, "Y": kVK_ANSI_Y,
-    "Z": kVK_ANSI_Z, "Tab": kVK_Tab, "Minus": kVK_ANSI_Minus, "Equal": kVK_ANSI_Equal, "Space": kVK_Space,
-    "Slash": kVK_ANSI_Slash,
+    "Z": kVK_ANSI_Z,
 ]

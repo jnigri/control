@@ -1,3 +1,4 @@
+import Carbon
 import Foundation
 import Testing
 @testable import Control
@@ -5,6 +6,17 @@ import Testing
 // Commands, as the command line sends them: the words, what they do, and the trip through the socket.
 
 @Suite struct CommandWordTests {
+    @Test func fullscreenUsesOptionShiftReturn() {
+        let zoom = shortcuts.filter { $0.command == .fullscreen }
+        #expect(zoom.map(\.code) == [kVK_Return])
+        #expect(zoom.first?.shift == true)
+        #expect(!shortcuts.contains { $0.code == kVK_ANSI_F })
+        for shift in [false, true] {
+            let codes = shortcuts.filter { $0.shift == shift }.map(\.code)
+            #expect(Set(codes).count == codes.count)
+        }
+    }
+
     @Test func wordsMakeCommands() throws {
         #expect(try Command(["show", "3"]) == .show("3"))
         #expect(try Command(["show", "m"]) == .show("M"))

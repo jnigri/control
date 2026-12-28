@@ -21,20 +21,6 @@ let menuBar = MenuBar()
 let settingsWindow = SettingsWindow()
 
 // Keys. See the table in README.md.
-for key in deskKeys {
-    bind(key, .show(key))
-    bind(key, shift: true, .send(key))
-}
-bind("Tab", .showPrevious)
-for (key, direction) in [("H", Direction.left), ("J", .down), ("K", .up), ("L", .right)] {
-    bind(key, .focus(direction))
-    bind(key, shift: true, .swap(direction))
-}
-bind("Minus", .shrink)
-bind("Equal", .grow)
-bind("F", shift: true, .fullscreen)
-bind("Space", shift: true, .float)
-bind("Slash", .menu)
 listenForKeys()
 
 // The same commands, from the command line.

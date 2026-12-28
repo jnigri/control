@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 // Everything you can ask Control to do. The keys and the command line both send a `Command`:
-// the keys from `main.swift`, the command line in words, like `control show 3`, through `Socket.swift`.
+// the keys from `Keys.swift`, the command line in words, like `control show 3`, through `Socket.swift`.
 
 enum Command: Equatable {
     case show(String)            // a desk key
