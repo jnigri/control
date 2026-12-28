@@ -126,6 +126,23 @@ import Testing
         let slow = LauncherAction(name: "slow", kind: .script, target: "/bin/sleep", arguments: ["4"], timeout: 1)
         #expect(await run(slow) == "Timed out")
     }
+
+    @Test func quitOnlyOnceAndNeverWhileVisible() {
+        var schedule = QuitSchedule()
+        let now = Date(), rules = ["test": 1]
+        for pid: pid_t in 1...4 { schedule.left(pid, bundle: "test", minutes: 1, now: now) }
+        schedule.left(5, bundle: "com.apple.finder", minutes: 1, now: now)
+        schedule.pending[4] = nil
+        #expect(schedule.takeDue(now: now, front: nil, visible: [], rules: rules).isEmpty)
+        let later = now.addingTimeInterval(61)
+        #expect(schedule.takeDue(now: later, front: 1, visible: [2], rules: rules) == [3])
+        #expect(schedule.takeDue(now: later, front: nil, visible: [], rules: rules).isEmpty)
+        #expect(Set(schedule.pending.keys) == [2])
+        schedule.resume(rules, now: later.addingTimeInterval(300))
+        #expect(schedule.takeDue(now: later.addingTimeInterval(301), front: nil, visible: [], rules: rules).isEmpty)
+        schedule.resume([:], now: later)
+        #expect(schedule.pending.isEmpty)
+    }
 }
 
 extension LauncherTests {

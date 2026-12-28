@@ -29,6 +29,7 @@ if listener == nil { print("Cannot listen on \(socketPath): the command line wil
 
 // Tile again whenever windows, apps or monitors change.
 watchEvents()
+autoQuit.start()
 
 // On quit (menu, Ctrl+C or kill), bring hidden windows back so none get lost off screen.
 quitCleanly()

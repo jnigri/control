@@ -66,6 +66,7 @@ func watchEvents() {
                           (NSWorkspace.screensDidSleepNotification, "screensDidSleep")] {
         workspace.addObserver(forName: name, object: nil, queue: .main) { _ in
             asleep = true
+            autoQuit.configure()
             log("sleep", ["heard": heard, "locked": locked])
         }
     }
@@ -80,6 +81,7 @@ func watchEvents() {
     let distributed = DistributedNotificationCenter.default()
     distributed.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
         locked = true
+        autoQuit.configure()
         log("lock", ["asleep": asleep])
     }
     distributed.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
@@ -108,6 +110,7 @@ func watchEvents() {
 /// look once more: the windows still missing then really closed meanwhile.
 private func catchUp() {
     resume()
+    autoQuit.configure()
     DispatchQueue.main.asyncAfter(deadline: .now() + catchUpTime + 1) {
         windowsChanged()
         if !paused { logSnapshot("caught up") }
