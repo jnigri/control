@@ -168,6 +168,8 @@ make install
 This builds Control.app, quits the running copy, copies the new one to `/Applications`, links the
 `control` command into `~/.local/bin` and opens the app.
 
+With [mise](https://mise.jdx.dev), run `mise trust` once, then `mise run install`. `mise tasks` lists the others.
+
 Allow the **Accessibility** permission when asked, then open Control again. It starts at login from then on.
 
 Each rebuild needs the permission again, unless you make a signing certificate once

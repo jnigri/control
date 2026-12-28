@@ -16,8 +16,11 @@ run: app
 BIN_DIR ?= $(HOME)/.local/bin
 
 # Quit the running copy first (SIGTERM, so hidden windows come back), then start the new one.
+# Wait for it to exit: macOS refuses to open the app while the old copy is still quitting.
 install: app
 	pkill -x Control || true
+	@for i in $$(seq 50); do pgrep -x Control >/dev/null || exit 0; sleep 0.2; done; \
+		echo "Control is still running, not replacing it" >&2; exit 1
 	rm -rf /Applications/Control.app
 	cp -R Control.app /Applications/
 	mkdir -p $(BIN_DIR)

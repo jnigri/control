@@ -1,0 +1,21 @@
+# Shortcuts for the Makefile, which has the actual steps.
+
+[tasks.app]
+description = "Build Control.app"
+run = "make app"
+
+[tasks.run]
+description = "Build Control.app and open it from here"
+run = "make run"
+
+[tasks.install]
+description = "Build, install to /Applications and restart Control"
+run = "make install"
+
+[tasks.test]
+description = "Run the tests"
+run = "make test"
+
+[tasks.clean]
+description = "Delete the build output"
+run = "make clean"
