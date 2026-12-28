@@ -38,21 +38,20 @@ when an app has a window. Otherwise ask [NSWorkspace](https://developer.apple.co
 to open it. Keep `control focus app` strict so scripts can rely on its exit status.
 Run the focus lookup on selection only. It enumerates windows through Accessibility.
 
-**Privacy.** Store the index and selection history locally, outside the settings and layout
-history. Discard the query on dismissal or lock. [Export.swift](Sources/Control/Export.swift)
-currently copies the entire config into bug reports. Export only approved fields before
-adding folder lists or bindings to [Config.swift](Sources/Control/Config.swift).
+**Privacy.** The index and selection history stay local, outside the settings and layout
+history. Dismissal or lock clears the query. [Export.swift](Sources/Control/Export.swift)
+exports only the pointer preferences and the logging switch from [Config.swift](Sources/Control/Config.swift).
 
 ## Integration with Control
 
 - **Panel.** Use a keyboard-ready AppKit panel with the [menu bar's colors](Sources/Control/MenuBar.swift).
   Leave the existing Option + Slash panel intact. Keep Control's own panel out of window results.
-- **Window search.** In the second milestone, add a row per window with its desk key.
+- **Window search.** Each managed window gets a row with its desk key.
   If Ghostty has shells on desks 1 and 3, choosing the one on desk 3 reveals it.
   The generic Ghostty row still follows the existing preference for a visible window.
 - **Bindings.** Share action IDs between search and [Keys.swift](Sources/Control/Keys.swift).
-  Replace the Shift flag with a modifier set. Retain registration handles for settings sync.
-  [main.swift](Sources/Control/main.swift) currently registers keys before loading settings.
+  Chords carry modifier flags. Control retains custom registration handles for settings sync.
+  [main.swift](Sources/Control/main.swift) installs fixed desk shortcuts before loading custom keys.
 - **Scripts.** Keep configured executables separate from the socket command parser. Run
   [Apple Shortcuts](https://support.apple.com/guide/shortcuts-mac/apd455c82f02/mac)
   through the same asynchronous runner. A [Raycast command link](https://manual.raycast.com/action-panel)

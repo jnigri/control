@@ -29,6 +29,17 @@ import Testing
         #expect(!row.remember)
     }
 
+    @Test func readmeConfiguration() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let readme = try String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8)
+        let example = try #require(readme.components(separatedBy: "```json").dropFirst().first)
+        let data = Data(example.components(separatedBy: "```").first!.utf8)
+        let value = try JSONDecoder().decode(Config.self, from: data)
+        #expect(value.actions?.count == 7)
+        #expect(try bindings(value).count == 3)
+    }
+
     @Test func historyBreaksTiesOnly() {
         let recent = Usage(count: 12, last: Date())
         let usage = [sample[3].id: recent, sample[6].id: recent]
