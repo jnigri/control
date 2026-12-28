@@ -27,7 +27,9 @@ struct PanelTests {
     @MainActor @Test func renderPanel() throws {
         _ = NSApplication.shared
         let panel = SearchPanel()
-        let rows = [SearchItem(path: "/System/Applications/Calculator.app"),
+        var calculator = SearchItem(path: "/System/Applications/Calculator.app")
+        calculator.isRunning = true
+        let rows = [calculator,
                     SearchItem(path: "/Users/example/Projects/Control/README.md"),
                     SearchItem("window", "Control — main", "Ghostty    Desk 3", .window(32, 99)),
                     SearchItem("command", "Show desk 3", "Control    ⌥3", .command(.show("3")))]
@@ -51,6 +53,10 @@ struct PanelTests {
         #expect(table.bounds.width > 500)
         let first = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: true))
         #expect(first.bounds.width > 500)
+        #expect(first.accessibilityLabel()?.contains("Running") == true)
+        #expect(first.subviews.contains { $0.toolTip == "Running" })
+        let second = try #require(table.view(atColumn: 0, row: 1, makeIfNecessary: true))
+        #expect(!second.subviews.contains { $0.toolTip == "Running" })
         try render(panel)
         let partial = panel.frame.height
         panel.present(rows + rows, fresh: true)

@@ -4,8 +4,8 @@
 right result faster than with Spotlight.** Ship this on its own. Keep the existing desk keys,
 Option + Slash panel and CLI working throughout.
 
-All six milestones have code on the launcher branch. Checked tasks have implementation and
-automated coverage or code review. Open tasks include hands-on verification, the comparison
+All six milestones have implementations in Control. Checked tasks have automated coverage
+or code review. Open tasks include hands-on verification, the comparison
 with Spotlight and personal migration. See [setup](README.md#search), [design notes](LAUNCHER.md)
 and [real Mac checks](TESTING.md#launcher).
 
@@ -25,8 +25,8 @@ includes a local filename index. Later milestones can ship separately.
 
 ### Open an app or file from the keyboard
 
-- [x] **1.1** Add a search panel and a configurable shortcut. Focus the input immediately.
-  Support arrows, Return, Escape and click outside. Prefer ⌘Space and offer a temporary shortcut
+- [x] **1.1** Open a focused search bar and expand it when the user types.
+  Support ⌘A, arrows, Return, Escape and click outside. Prefer ⌘Space and offer a temporary shortcut
   and guided setup if it is taken.
 - [x] **1.2** List apps from system, shared and user Applications folders and files from
   one selected folder. Show icons and enough of the parent path to tell duplicates apart.
@@ -49,7 +49,8 @@ includes a local filename index. Later milestones can ship separately.
 
 ### Make short queries useful
 
-- [x] **1.9** Rank exact names and prefixes ahead of fuzzy matches. Match initials, accents,
+- [x] **1.9** Rank exact aliases and names first. Mark running apps with a green dot and
+  put them first among partial matches. Match initials, accents,
   mixed case and path components. For example, `gc` should find Google Chrome and
   `control readme` should find this project's README among many copies.
 - [x] **1.10** Use recent and frequent selections to break ties. Store this locally with a

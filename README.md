@@ -71,6 +71,8 @@ of Spotlight. Control searches names and parent paths, skipping hidden and build
 
 - Type `gc` for Google Chrome, `control readme` for this project's README, or part of a window
   title. A window result shows its desk. Picking it takes you there.
+- A green dot marks a running app. Running apps lead partial matches, while exact names
+  and aliases stay first.
 - Select an app and press **⌘K** for actions. Click **Quit** to request a normal quit or
   **Force Quit** to stop a running app immediately. Force Quit can lose unsaved work.
   Escape or ⌘K returns to the results. Auto Quit always uses a normal quit.

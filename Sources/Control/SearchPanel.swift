@@ -6,6 +6,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     private static let barHeight: CGFloat = 64
     private static let footerHeight: CGFloat = 38
     private static let maxRows = 8
+    private static let runningColor = color(light: 0x167951, dark: 0x5ac996)
     private let field = NSTextField()
     private let scroll = NSScrollView()
     private let table = NSTableView()
@@ -281,10 +282,21 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         detail.lineBreakMode = .byTruncatingMiddle
         detail.toolTip = detail.stringValue
         view.addSubview(detail)
-        name.frame = NSRect(x: 48, y: 11, width: max(0, detail.frame.minX - 60), height: 21)
+        let running = item?.isRunning == true
+        let nameWidth = max(0, detail.frame.minX - 60 - (running ? 14 : 0))
+        name.frame = NSRect(x: 48, y: 11, width: nameWidth, height: 21)
         name.lineBreakMode = .byTruncatingMiddle
         view.addSubview(name)
-        view.setAccessibilityLabel(name.stringValue + " " + detail.stringValue)
+        if running {
+            let x = name.frame.minX + min(nameWidth, ceil(name.intrinsicContentSize.width)) + 5
+            let dot = NSView(frame: NSRect(x: x, y: 18, width: 7, height: 7))
+            dot.wantsLayer = true
+            dot.layer?.cornerRadius = 3.5
+            dot.layer?.backgroundColor = Self.runningColor.cgColor
+            dot.toolTip = "Running"
+            view.addSubview(dot)
+        }
+        view.setAccessibilityLabel(name.stringValue + (running ? ", Running, " : " ") + detail.stringValue)
         return view
     }
 }
