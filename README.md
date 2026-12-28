@@ -5,12 +5,13 @@
 <h1 align="center">Control</h1>
 
 <p align="center">
-  A small tiling window manager for macOS.<br>
-  No config file, no macOS Spaces, no System Integrity Protection changes.
+  A tiling window manager and local launcher for macOS.<br>
+  No required config file, no macOS Spaces, no System Integrity Protection changes.
 </p>
 
 ---
 
+- **Command + Space** opens [Search](#search). Find apps, files, windows on other desks and commands.
 - Windows **tile on their own**: a new window splits the focused one, a closed one gives its space back.
 - Every window lives on a **desk**. The main monitor shows one desk at a time. Each extra monitor **takes a desk for itself**: the first one desk 0, the next one 9, then 8, down to 2.
 - Pick a window on another desk, with Command + Tab, the Dock or Command + `, and **its desk comes on screen**.
@@ -28,6 +29,7 @@
 
 | Key                       | Action                         |
 | ------------------------- | ------------------------------ |
+| Command + Space | Open or close Search |
 | Option + desk key         | Show desk, or focus it if already visible |
 | Option + Shift + desk key | Send window to desk            |
 | Option + Tab              | Previous desk                  |
@@ -46,6 +48,91 @@ Press it again to restore the tile. Picking another tiled window on that desk al
 With a second monitor plugged in, desk 0 is on it: Option + 0 gives it the focus, and Option + Shift + 0
 sends the focused window there. A third monitor takes desk 9, and so on: nine extra monitors at most.
 Desk 1 is always for the main monitor.
+
+## Search
+
+Press **Command + Space** or click the magnifying glass in the menu bar panel.
+If another app has ⌘Space, Control tries ⌘⇧Space, then ⌃⌘⇧Space. The first time this
+happens, a setup window shows the active shortcut. Reopen it from **Settings → Open search →
+Set up…**. The menu bar magnifying glass works even when all three keys are taken.
+
+- **Spotlight** opens Keyboard Shortcuts. Select Spotlight in the sidebar and turn off
+  “Show Spotlight search” or assign it a different shortcut.
+- **Raycast** opens its preferences. In General, change Raycast Hotkey.
+- Return to the setup window to retry, or click **Keep** to save the temporary shortcut.
+  Control leaves the other apps’ settings alone.
+
+Search opens as a single bar. Type to see matches, press **⌘A** to replace the query,
+or clear it to collapse the results.
+
+Applications, windows and Control commands are available immediately. To include files,
+choose **Settings → Folders… → Add…** and select folders. The index is local and independent
+of Spotlight. Control searches names and parent paths, skipping hidden and build folders.
+
+- Type `gc` for Google Chrome, `control readme` for this project's README, or part of a window
+  title. A window result shows its desk. Picking it takes you there.
+- A green dot marks a running app. Running apps lead partial matches, while exact names
+  and aliases stay first.
+- Select an app and press **⌘K** for actions. Click **Quit** to request a normal quit or
+  **Force Quit** to stop a running app immediately. Force Quit can lose unsaved work.
+  Escape or ⌘K returns to the results. Auto Quit always uses a normal quit.
+- Use `a ` to limit results to apps or `f ` for files and folders.
+- Move with the arrows. Return opens a result, Command + Return reveals a file or app in
+  Finder, and Command + Shift + C copies its path. Escape cancels.
+- Type `(19.95 * 3) + 5` and press Return to copy `64.85`. Type `g swift packages` and
+  press Return to search Google. Web search sends nothing while typing.
+- **Reset ranking** clears local selection history. **Pause Auto Quit** and **Preview…**
+  control idle timers, which are off until configured.
+
+### Configure the launcher
+
+Merge the fields you want into `~/.config/control/config.json`, then click **Sync** in
+Settings. The following example includes a Globe binding, a Hyper binding and an optional
+five-minute Auto Quit rule for Calculator. The script path and Apple Shortcut name are examples.
+
+```json
+{
+  "searchKey": "cmd+space",
+  "searchFolders": { "~/Projects": ["scratch"], "~/Downloads": [] },
+  "actions": [
+    { "name": "Safari", "kind": "app", "target": "com.apple.Safari", "key": "fn+s" },
+    { "name": "Projects", "kind": "path", "target": "~/Projects", "key": "hyper+p" },
+    { "name": "GitHub", "kind": "url", "target": "https://github.com", "alias": "gh" },
+    { "name": "Work desk", "kind": "command", "target": "show 3", "alias": "work" },
+    { "name": "Build", "kind": "script", "target": "~/bin/build", "arguments": ["--fast"], "directory": "~/Projects/control", "timeout": 120 },
+    { "name": "Start focus", "kind": "shortcut", "target": "Start Focus" },
+    { "name": "DuckDuckGo", "kind": "web", "target": "https://duckduckgo.com/?q={query}", "alias": "ddg" }
+  ],
+  "autoQuit": { "com.apple.calculator": 5 },
+  "keepVisible": true,
+  "pauseAutoQuit": false
+}
+```
+
+**Keys.** Use `cmd`, `ctrl`, `opt`, `shift`, `fn` (or `globe`) and `hyper` (⌃⌥⇧⌘)
+with a physical US letter, digit, space, tab, return, slash, minus, equal, comma or period.
+Direct Globe bindings enable a keyboard event tap that handles only configured combinations.
+They leave Globe alone when tapped. If another tool turns Globe into Hyper, use `hyper`.
+Some combinations are reserved by macOS. Check Settings after Sync for conflicts.
+Set `searchKey` to an empty string for menu-only access. Custom choices override the default.
+
+**Actions.** Give each a unique name. Aliases rank first. Web aliases take a query after a
+space, such as `ddg swift`. Scripts must be trusted executables. They run with your permissions,
+in your home folder by default, with literal arguments and a 30-second default timeout.
+Output is discarded. Errors appear in Control. Apple Shortcuts run by name. Raycast extensions
+need equivalent scripts, shortcuts or URLs.
+
+**Folders and privacy.** Folder values list additional names to skip anywhere below that root.
+The file list lives in `~/Library/Caches/ControlSearch/index.json`. Selection history in user
+defaults holds up to 500 item identifiers, including paths. Queries and window titles are
+discarded when the panel closes. The index, history and custom actions stay out of exports.
+
+**Auto Quit.** Keys are app bundle identifiers, values are minutes away from the foreground.
+Timers start when you leave an app. Returning cancels the timer, and waking or unpausing starts
+a fresh grace period. By default an app with a managed window on any visible desk gets another
+interval. Set `keepVisible` to false to allow quitting those apps too. Control requests a normal
+quit once and respects save dialogs. Finder and Control are excluded. Avoid adding players,
+recorders and apps running background work. Control cannot tell whether that work is active.
 
 ## Command line
 
@@ -113,7 +200,7 @@ The file is the source of truth. Control reads it when it starts. After changing
 **Sync settings** in the window (or restart Control) to use what it says. A file that cannot be read
 changes nothing, and is never overwritten: the window says what is wrong with it.
 
-The layout and the keys are set in code. Edit `Sources/Control/Settings.swift` and rebuild:
+The layout and the built-in desk keys are set in code. Edit `Sources/Control/Settings.swift` and rebuild:
 
 ```swift
 let gap: CGFloat = 8
@@ -148,7 +235,7 @@ control export            # a zip on the Desktop
 control export ~/Downloads
 ```
 
-The zip holds the log, a picture of where every window is right now, your `config.json`, and the versions
+The zip holds the log, a picture of where every window is right now, a filtered `config.json` with pointer and logging toggles, and the versions
 of Control and macOS. They are plain text files: open the zip and read them before you send it.
 Each line of the log is one JSON object, so `grep` and `jq` work on it:
 

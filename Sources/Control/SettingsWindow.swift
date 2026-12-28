@@ -11,6 +11,10 @@ final class SettingsWindow: NSObject {
                                                          target: self, action: #selector(selectPointerPosition))
     private let logSwitch = NSSwitch()
     private let folder = label("", size: 12, color: Asimov.text, mono: true)
+    private let activeKey = label("", size: 13, color: Asimov.accent)
+    private let catalogStatus = label("", size: 12, color: Asimov.muted)
+    private let pendingQuits = label("", size: 12, color: Asimov.text)
+    private let pauseSwitch = NSSwitch()
     private let problem = NSTextField(wrappingLabelWithString: "")
 
     /// Open the window with what the file says now.
@@ -27,6 +31,13 @@ final class SettingsWindow: NSObject {
         let width: CGFloat = 440
         let margin: CGFloat = 20
 
+        pauseSwitch.target = self
+        pauseSwitch.action = #selector(togglePause)
+        pauseSwitch.controlSize = .small
+        for field in [catalogStatus, pendingQuits] {
+            field.lineBreakMode = .byTruncatingTail
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
         pointerSwitch.target = self
         pointerSwitch.action = #selector(togglePointer)
         pointerSwitch.controlSize = .small
@@ -81,6 +92,16 @@ final class SettingsWindow: NSObject {
         let exportButton = TextButton("Export log…", accent: true) { [unowned self] in export() }
         let titles = [title("POINTER"), title("DEBUG LOG"), title("SETTINGS FILE")]
         let rows: [NSView] = [
+            title("SEARCH AND AUTO QUIT"),
+            Group([
+                line([name("Open search"), space(), activeKey,
+                      TextButton("Set up…") { shortcutSetup.show() }]),
+                line([catalogStatus, space(),
+                      TextButton("Folders…") { [unowned self] in searchFolders() },
+                      TextButton("Reset ranking") { launcher.resetHistory() }]),
+                line([name("Pause Auto Quit"), pauseSwitch, space(), pendingQuits,
+                      TextButton("Preview…") { [unowned self] in previewQuits() }]),
+            ]),
             titles[0],
             Group([
                 pointerSwitchLine,
@@ -135,7 +156,64 @@ final class SettingsWindow: NSObject {
     }
 
     /// Show the settings in use.
+    func updateLauncher() {
+        activeKey.stringValue = searchShortcut.title + (searchShortcut.conflict ? " · Temporary" : "")
+        catalogStatus.stringValue = launcher.catalog.status
+        catalogStatus.toolTip = launcher.catalog.status
+        pauseSwitch.state = config.pauseAutoQuit == true ? .on : .off
+        pendingQuits.stringValue = autoQuit.preview.components(separatedBy: "\n").first ?? ""
+        pendingQuits.toolTip = autoQuit.preview
+    }
+
+    @objc private func togglePause() {
+        let pause = pauseSwitch.state == .on
+        changeConfig { $0.pauseAutoQuit = pause }
+        update()
+    }
+
+    private func previewQuits() {
+        let alert = NSAlert()
+        alert.messageText = "Auto Quit"
+        alert.informativeText = autoQuit.preview + "\n\nDeadlines are postponed while an app is in use."
+        alert.runModal()
+    }
+
+    private func searchFolders() {
+        let alert = NSAlert()
+        alert.messageText = "Search folders"
+        alert.informativeText = "Applications are always included. Add folders to find files by name.\n\n"
+            + launcher.catalog.status
+        let paths = (config.searchFolders ?? [:]).keys.sorted()
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 28))
+        popup.addItems(withTitles: paths)
+        if !paths.isEmpty { alert.accessoryView = popup }
+        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: "Add…")
+        if !paths.isEmpty { alert.addButton(withTitle: "Remove selected") }
+        switch alert.runModal() {
+        case .alertSecondButtonReturn:
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.allowsMultipleSelection = true
+            guard panel.runModal() == .OK else { return }
+            changeConfig { config in
+                var folders = config.searchFolders ?? [:]
+                for url in panel.urls {
+                    let path = (url.path as NSString).abbreviatingWithTildeInPath
+                    if folders[path] == nil { folders[path] = [] }
+                }
+                config.searchFolders = folders
+            }
+        case .alertThirdButtonReturn:
+            if let path = popup.titleOfSelectedItem { changeConfig { $0.searchFolders?[path] = nil } }
+        default: return
+        }
+        update()
+    }
+
     func update() {
+        updateLauncher()
         pointerSwitch.state = config.centerPointer ? .on : .off
         pointerPosition.isEnabled = config.centerPointer
         pointerPosition.selectedSegment = config.pointerPosition == .top ? 0 : 1

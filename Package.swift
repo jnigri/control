@@ -8,7 +8,7 @@ let package = Package(
         .executableTarget(name: "Control"),
         .testTarget(name: "ControlTests", dependencies: ["Control"]),
     ],
-    // Everything runs on the main thread, so Swift 6's thread-safety checks
-    // would only add annotations everywhere. Swift 5 mode keeps the code plain.
+    // Window management stays on the main thread. The launcher passes snapshots to
+    // background workers for indexing and matching.
     swiftLanguageModes: [.v5]
 )

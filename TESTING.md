@@ -128,3 +128,57 @@ The tests assume apps report moves and resizes of their windows while the mouse 
 - [ ] With windows on several desks, run `make install`. Every window is back on its desk.
 - [ ] With a dialog on a desk you are not looking at, run `pkill -9 Control`, then open Control again. Every window can be reached, and the dialog shows when you go to its desk.
 - [ ] Restart the Mac with "Reopen windows when logging back in". Each app lands on the desk its oldest window had.
+
+## Launcher
+
+Run the optional offscreen AppKit and live directory-event checks with
+`CONTROL_PANEL_TEST=1 make test`. They use example rows and temporary folders. To include
+the synthetic 50,000-item ranking benchmark in a release run with Command Line Tools, use
+
+```sh
+CONTROL_PANEL_TEST=1 CONTROL_BENCHMARK=1 swift test -c release \
+  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+```
+
+With Xcode selected, omit the two `-Xswiftc` pairs. The benchmark measures ranking time,
+excluding app discovery, icon loading, screen drawing and opening the result.
+
+- [ ] Start on the default search shortcut while Raycast owns its usual shortcut. Open
+  from the menu bar too. Escape or click outside. Check focus, desk and pointer stay put.
+- [ ] Open search with prior selections in history. Only the search bar should appear.
+  Type a query, press ⌘A and type a replacement. Clear the query during search and
+  verify the bar stays in place and no results reappear.
+- [ ] Add a folder with Settings → Folders. Check creation, rename, move and deletion while
+  typing. Search in a second language with a composition window. Verify an inaccessible
+  directory is reported and removal drops its results.
+- [ ] Use `a ` and `f `, Return, Command + Return and Command + Shift + C. Check that
+  typing followed immediately by arrows and Return chooses the intended result.
+- [ ] Pick a specific window on a hidden desk. Return with Option + Tab. Repeat across
+  monitors and with macOS full screen. Try Float from search on the original window.
+- [ ] With the current launcher shortcut unchanged, assign a spare key to a test app.
+  Check duplicate, reserved and unavailable shortcuts. Sync after each edit. Verify a
+  failed registration keeps working bindings in place.
+- [ ] Quit Raycast for the Globe test. Check direct Fn and remapped Hyper separately.
+  Try an ordinary letter, Globe alone, brightness, arrows, sleep and lock. Search must
+  clear on lock. No command should run twice.
+- [ ] Run a harmless script and an Apple Shortcut by key and name. Try a failing script.
+  Confirm the error is visible and tiling still works during a slow command.
+- [ ] Type a calculation, copy its answer and paste it into a document. Type a web query,
+  cancel and verify no browser opens. Repeat and press Return. Verify escaping of & and #.
+- [ ] Pick one disposable test app. Configure a one-minute timer, leave the app, inspect
+  Preview, then pause and resume. Try the app on another monitor, behind a hidden desk
+  and with an unsaved document. Cancel the save prompt. Control must respect that choice.
+- [ ] Follow the [Spotlight comparison](ROADMAP.md#release-check-against-spotlight) before
+  switching the main shortcut. Record results locally, outside the repository.
+- [ ] Search for a partial name shared by two apps. Launch one and repeat the query.
+  Check it moves up and has a green dot. Quit it and check the dot disappears.
+- [ ] Search for a disposable app with no unsaved work. Press ⌘K. Only a running app
+  should show Quit and Force Quit. Escape returns to the original results. Reopen actions
+  and click Force Quit. Check that the selected instance closes and no other app does.
+- [ ] With no searchKey override and ⌘Space free, verify it opens and closes Control.
+  With Spotlight or Raycast using it, check the conflict window offers a working fallback.
+  Check the menu-only case with both fallback keys taken. Verify the setup button is
+  reachable in Settings and the magnifying glass still opens search.
+- [ ] Open Keyboard Shortcuts or Raycast preferences from setup. Free ⌘Space, then return.
+  Control should claim it, release the temporary shortcut and show the success screen.
+  Repeat with Keep and verify the chosen backup persists after restart.

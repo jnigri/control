@@ -33,7 +33,14 @@ func exportLog(into folder: URL? = nil, logFolder: URL = config.logFolderURL, co
         if files.fileExists(atPath: from.path) { try files.copyItem(at: from, to: staging.appendingPathComponent(file)) }
     }
     if files.fileExists(atPath: configFile) {
-        try files.copyItem(atPath: configFile, toPath: staging.appendingPathComponent("config.json").path)
+        // Never export arbitrary JSON, even if a future version adds new settings.
+        var diagnostics: [String: Any] = [:]
+        if let settings = try? loadConfig(from: configFile) {
+            diagnostics = ["log": settings.log, "centerPointer": settings.centerPointer,
+                           "pointerPosition": settings.pointerPosition.rawValue]
+        }
+        try JSONSerialization.data(withJSONObject: diagnostics, options: [.prettyPrinted, .sortedKeys])
+            .write(to: staging.appendingPathComponent("config.json"))
     }
     let picture = try JSONSerialization.data(withJSONObject: snapshot("export"),
                                              options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])

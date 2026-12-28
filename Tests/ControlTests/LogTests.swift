@@ -183,7 +183,12 @@ extension ControlTests {
         fake.titles[a] = "SECRET plans"
         fake.names[a] = "SECRET app"
         let settings = logs.appendingPathComponent("settings.json").path
-        try saveConfig(Config(), to: settings)
+        var privateConfig = Config()
+        privateConfig.searchFolders = ["~/SECRET": []]
+        privateConfig.actions = [LauncherAction(name: "SECRET", kind: .script, target: "/bin/echo", arguments: ["SECRET"])]
+        privateConfig.autoQuit = ["SECRET": 3]
+        privateConfig.logFolder = "~/SECRET"
+        try saveConfig(privateConfig, to: settings)
 
         let zip = try exportLog(into: out, logFolder: logs, configFile: settings)
         #expect(zip.lastPathComponent == exportName(at: fake.now) + ".zip")
