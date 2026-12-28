@@ -208,6 +208,7 @@ func pointAt(_ window: Window) {
     guard config.centerPointer, let desk = desk(of: window), !isCovered(desk),
           visibleDesks().contains(where: { $0.desk === desk }) else { return }
     let frame = mac.frame(of: window)
+    guard !frame.isEmpty else { return }
     mac.movePointer(to: CGPoint(x: frame.midX, y: frame.midY))
 }
 
@@ -293,14 +294,17 @@ func arrange() {
     guard !mac.screens.isEmpty else { return }
     syncMonitors()
 
+    // A timed-out app may also refuse moves. Keep its saved frame until it answers again.
+    let silent = mac.silentApps
+    func responsive(_ window: Window) -> Bool { silent.isEmpty || !silent.contains(pid(of: window)) }
 
     let frames = mac.screens.map(\.frame)
     let shown = visibleDesks()
     for (desk, area) in shown where !isCovered(desk) {
-        for (window, rect) in desk.layout(in: area) {
+        for (window, rect) in desk.layout(in: area) where responsive(window) {
             place(window, on: desk, in: rect)
         }
-        for window in desk.floating {
+        for window in desk.floating where responsive(window) {
             if let old = hidden.removeValue(forKey: window) {
                 log("restore", tag(window, ["from": box(old), "to": box(follow(old, to: area))]))
                 mac.setFrame(window, follow(old, to: area))
@@ -311,7 +315,7 @@ func arrange() {
     // remember to check for monitor changes when we can move their windows again.
     if !isCovered(desks[current]!) {
         for desk in allDesks where !shown.contains(where: { $0.desk === desk }) {
-            for window in desk.windows {
+            for window in desk.windows where responsive(window) {
                 park(window, on: frames, monitorsChanged: frames != parkedOn)
             }
         }

@@ -99,25 +99,32 @@ final class Mac: System {
     func windows() -> [Window] {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
         watchApps(apps)
+        let previous = silentApps
         silentApps = []
+        // A busy app may recover without sending a notification. Retry once per outage.
+        defer { if !silentApps.isSubset(of: previous) { checkAgain(in: 1) } }
         return apps.flatMap { app -> [Window] in
             let pid = app.processIdentifier
             var list: CFTypeRef?
             let answer = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &list)
             if answer == .cannotComplete { silentApps.insert(pid) }
             return (list as? [Window] ?? []).filter { window in
-                var subrole: CFTypeRef?
-                if AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subrole) == .cannotComplete {
+                guard !silentApps.contains(pid) else { return false }
+                var subrole: CFTypeRef?, minimized: CFTypeRef?
+                if AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subrole) == .cannotComplete
+                    || AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minimized) == .cannotComplete {
                     silentApps.insert(pid)
+                    return false
                 }
-                return subrole != nil && attribute(window, kAXMinimizedAttribute) as? Bool != true
+                return subrole != nil && minimized as? Bool != true
             }
         }
     }
 
     func focusedWindow() -> Window? {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              let window = attribute(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute) else { return nil }
+              let window = attribute(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute),
+              CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
         return (window as! Window)
     }
 
@@ -137,8 +144,10 @@ final class Mac: System {
     func frame(of window: Window) -> CGRect {
         var origin = CGPoint.zero
         var size = CGSize.zero
-        if let value = attribute(window, kAXPositionAttribute) { AXValueGetValue(value as! AXValue, .cgPoint, &origin) }
-        if let value = attribute(window, kAXSizeAttribute) { AXValueGetValue(value as! AXValue, .cgSize, &size) }
+        guard let position = attribute(window, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
+              AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+              let dimensions = attribute(window, kAXSizeAttribute), CFGetTypeID(dimensions) == AXValueGetTypeID(),
+              AXValueGetValue(dimensions as! AXValue, .cgSize, &size) else { return .zero }
         return CGRect(origin: origin, size: size)
     }
 

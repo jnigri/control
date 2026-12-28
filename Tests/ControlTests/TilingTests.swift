@@ -567,6 +567,19 @@ extension ControlTests {
         #expect(fake.focused == b)
     }
 
+    @Test func aSilentAppIsLeftAloneUntilItAnswers() {
+        let a = fake.opens(1)
+        fake.silent = [a]
+        fake.frameWrites = []
+        refresh()
+        show("2")
+        #expect(fake.frameWrites.isEmpty)
+        #expect(fake.positionWrites.isEmpty)
+        fake.silent = []
+        refresh()
+        #expect(visibleArea(of: a, on: fake) == 1)
+    }
+
     @Test @MainActor func aBurstOfNotificationsReadsTheFinalFocusOnce() async {
         let a = fake.opens(1), b = fake.opens(2)
         fake.focusReads = 0
