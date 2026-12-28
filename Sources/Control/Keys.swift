@@ -76,6 +76,7 @@ struct Chord: Hashable {
         self.init(code, flags)
     }
 
+    var keyName: String? { keyCodes.first { $0.value == code }?.key }
     var usesGlobe: Bool { flags & Self.globe != 0 }
 }
 
@@ -94,21 +95,24 @@ enum Binding {
     }
 }
 
-private func builtIn(_ key: Shortcut) -> Chord {
-    Chord(key.code, optionKey | (key.shift ? shiftKey : 0))
+extension Shortcut {
+    var chord: Chord { Chord(code, optionKey | (shift ? shiftKey : 0)) }
 }
 
 func bindings(_ settings: Config) throws -> [Chord: Binding] {
     var result = [Chord: Binding]()
     func add(_ text: String, _ binding: Binding) throws {
         let chord = try Chord(text)
-        guard !shortcuts.contains(where: { builtIn($0) == chord }), result[chord] == nil else {
+        guard !shortcuts.contains(where: { $0.chord == chord }), result[chord] == nil else {
             throw CommandError("Duplicate shortcut: \(text)")
         }
         result[chord] = binding
     }
     for action in settings.actions ?? [] {
         if let key = action.key { try add(key, .action(action)) }
+    }
+    for (bundle, key) in (settings.appShortcuts ?? [:]).sorted(by: { $0.key < $1.key }) {
+        try add(key, .action(LauncherAction(name: bundle, kind: .app, target: bundle, key: key)))
     }
     // An existing action on Command-Space predates the new default. Let it keep its key.
     if !settings.launcherKey.isEmpty {
@@ -163,8 +167,19 @@ private func reservedShortcuts() -> Set<Chord> {
     })
 }
 
+/// While a shortcut is being recorded, the keys Control already listens to go there instead.
+var recordChord: ((Chord) -> Void)?
+
+private func fire(_ chord: Chord, _ binding: Binding) {
+    if let recordChord { recordChord(chord) } else { binding.perform() }
+}
+
+func isBound(_ chord: Chord) -> Bool { registered[chord] != nil || globeActions[chord] != nil }
+
+func isReserved(_ chord: Chord) -> Bool { !isBound(chord) && reservedShortcuts().contains(chord) }
+
 private var registered = [Chord: (UInt32, EventHotKeyRef)]()
-private var handlers = [UInt32: Binding]()
+private var handlers = [UInt32: (Chord, Binding)]()
 private var nextKeyID: UInt32 = 0
 private var globeTap: CFMachPort?
 private var globeActions = [Chord: Binding]()
@@ -186,11 +201,11 @@ func listenForKeys() {
         var id = EventHotKeyID()
         GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                           nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-        handlers[id.id]?.perform()
+        if let (chord, binding) = handlers[id.id] { fire(chord, binding) }
         return noErr
     }, 1, &pressed, nil, nil)
     for key in shortcuts {
-        if let (id, _) = try? register(builtIn(key)) { handlers[id] = .command(key.command) }
+        if let (id, _) = try? register(key.chord) { handlers[id] = (key.chord, .command(key.command)) }
         else { print("Cannot register shortcut for \(key.command)") }
     }
 }
@@ -241,7 +256,7 @@ func updateBindings(_ settings: Config) throws {
     }
     searchShortcut = resolved
     registered.merge(added) { _, new in new }
-    for (chord, (id, _)) in registered { handlers[id] = next[chord] }
+    for (chord, (id, _)) in registered { handlers[id] = next[chord].map { (chord, $0) } }
 }
 
 // Only installed for direct Fn bindings. Leave all other keys, including Globe itself, alone.
@@ -265,9 +280,10 @@ private func installGlobeTap() throws {
         if event.flags.contains(.maskAlternate) { flags |= optionKey }
         if event.flags.contains(.maskShift) { flags |= shiftKey }
         if event.flags.contains(.maskCommand) { flags |= cmdKey }
-        guard let binding = globeActions[Chord(code, flags)] else { return pass }
+        let chord = Chord(code, flags)
+        guard let binding = globeActions[chord] else { return pass }
         consumed.insert(code)
-        DispatchQueue.main.async { binding.perform() }
+        DispatchQueue.main.async { fire(chord, binding) }
         return nil
     }, userInfo: nil) else { throw CommandError("Cannot register Globe keys. Check Accessibility permission.") }
     globeTap = tap

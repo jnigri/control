@@ -105,7 +105,14 @@ extension PanelTests {
                                                      timestamp: 0, windowNumber: panel.windowNumber, context: nil,
                                                      characters: "", charactersIgnoringModifiers: "",
                                                      isARepeat: false, keyCode: code))
-            panel.sendEvent(event)
+            // The action window has the keyboard while it is open.
+            let target: NSWindow = panel.actionPanel.isOpen ? panel.actionPanel : panel
+            target.sendEvent(event)
+        }
+        let popup = panel.actionPanel
+        func type(_ text: String) throws {
+            let editor = try #require(popup.firstResponder as? NSTextView)
+            editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
         }
         let scroll = try #require(panel.contentView?.subviews.compactMap { $0 as? NSScrollView }.first)
         let table = try #require(scroll.documentView as? NSTableView)
@@ -113,12 +120,28 @@ extension PanelTests {
         panel.beginQuery()
         try press(40, .command)
         panel.present([row], fresh: true)
-        #expect(table.numberOfRows == 5)
-        try press(53)
+        // The results stay as they were, under a window at the bottom right.
+        #expect(popup.isOpen && popup.shown.count == 5)
         #expect(table.numberOfRows == 1)
+        #expect(popup.frame.maxX < panel.frame.maxX && popup.frame.midX > panel.frame.midX)
+        #expect(popup.frame.maxY <= panel.frame.maxY - 64)
+        let open = popup.frame
+        try type("kl")
+        #expect(popup.shown.map(\.kind) == [.force])
+        #expect(popup.frame.minY == open.minY && popup.frame.height < open.height)
+        try type("zzz")
+        #expect(popup.shown.isEmpty)
+        try press(125)
+        try press(53)
+        #expect(!popup.isOpen && table.numberOfRows == 1)
         try press(40, .command)
+        #expect(popup.shown.count == 5)
+        try press(40, .command)
+        #expect(!popup.isOpen)
+        try press(40, .command)
+        // A refresh behind the window must not change which app it acts on.
         panel.present([SearchItem(path: "/Applications/Other.app")], fresh: false)
-        #expect(table.numberOfRows == 5)
+        #expect(popup.shown.count == 5)
         for _ in 0..<4 { try press(125) }
         #expect(requests.isEmpty)
         try press(36)
@@ -145,6 +168,14 @@ extension PanelTests {
         actions.first { $0.kind == .quit }?.perform()
         actions.first { $0.kind == .force }?.perform()
         #expect(requests == [101, -101])
+        func find(_ text: String) -> [AppAction.Kind] { AppAction.filter(actions, text).map(\.kind) }
+        #expect(find("") == actions.map(\.kind))
+        #expect(find("quit") == [.quit])
+        #expect(find("KILL") == [.force])
+        #expect(find("f r") == [.reveal])
+        #expect(find("cpth") == [.copy])
+        #expect(find("finder") == [.reveal])
+        #expect(find("zzz").isEmpty)
         let alias = LauncherAction(name: "Alias", kind: .app, target: "example").item
         let instances = menu(alias, [instance, copy]).filter { $0.kind == .force }
         #expect(instances.map(\.detail) == ["Example · PID 101", "Example · PID 102"])

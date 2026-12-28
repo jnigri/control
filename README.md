@@ -73,9 +73,14 @@ of Spotlight. Control searches names and parent paths, skipping hidden and build
   title. A window result shows its desk. Picking it takes you there.
 - A green dot marks a running app. Running apps lead partial matches, while exact names
   and aliases stay first.
-- Select an app and press **⌘K** for actions. Click **Quit** to request a normal quit or
-  **Force Quit** to stop a running app immediately. Force Quit can lose unsaved work.
-  Escape or ⌘K returns to the results. Auto Quit always uses a normal quit.
+- Select an app and press **⌘K** to open a small window with its actions at the bottom right.
+  Type to filter them (`rif` finds Reveal in Finder), then press Return. **Quit** requests a normal
+  quit and **Kill** stops a running app immediately, which can lose unsaved work.
+  Escape or ⌘K returns to the results as they were.
+- To give an app a shortcut, press **⌘K** on it, choose **Set Shortcut…** and press the keys.
+  They open the app, or go to its window on any desk, from anywhere. Search shows them next to
+  the app. **Remove Shortcut** takes them away. Keys already used by Control, another app's
+  shortcut or macOS are refused. Most ⌥ keys belong to desks, so try ⌃⌥, ⌃⌥⇧⌘ or fn. Auto Quit always uses a normal quit.
 - Use `a ` to limit results to apps or `f ` for files and folders.
 - Move with the arrows. Return opens a result, Command + Return reveals a file or app in
   Finder, and Command + Shift + C copies its path. Escape cancels.
@@ -103,6 +108,7 @@ five-minute Auto Quit rule for Calculator. The script path and Apple Shortcut na
     { "name": "Start focus", "kind": "shortcut", "target": "Start Focus" },
     { "name": "DuckDuckGo", "kind": "web", "target": "https://duckduckgo.com/?q={query}", "alias": "ddg" }
   ],
+  "appShortcuts": { "com.apple.Notes": "ctrl+opt+n" },
   "autoQuit": { "com.apple.calculator": 5 },
   "keepVisible": true,
   "pauseAutoQuit": false
@@ -115,6 +121,9 @@ Direct Globe bindings enable a keyboard event tap that handles only configured c
 They leave Globe alone when tapped. If another tool turns Globe into Hyper, use `hyper`.
 Some combinations are reserved by macOS. Check Settings after Sync for conflicts.
 Set `searchKey` to an empty string for menu-only access. Custom choices override the default.
+
+**App shortcuts.** Keys are app bundle identifiers, values are shortcuts. **Set Shortcut…** in
+Search writes them here. An app has one: setting it also clears the key of an action for that app.
 
 **Actions.** Give each a unique name. Aliases rank first. Web aliases take a query after a
 space, such as `ddg swift`. Scripts must be trusted executables. They run with your permissions,
@@ -166,6 +175,8 @@ make install
 
 This builds Control.app, quits the running copy, copies the new one to `/Applications`, links the
 `control` command into `~/.local/bin` and opens the app.
+
+With [mise](https://mise.jdx.dev), run `mise trust` once, then `mise run install`. `mise tasks` lists the others.
 
 Allow the **Accessibility** permission when asked, then open Control again. It starts at login from then on.
 
