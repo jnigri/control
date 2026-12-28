@@ -16,6 +16,14 @@ struct Config: Codable, Equatable {
     var log = false
     var logFolder = "~/Library/Logs/Control"
 
+    var searchKey: String?
+    var searchFolders: [String: [String]]?
+    var actions: [LauncherAction]?
+    var autoQuit: [String: Int]?
+    var pauseAutoQuit: Bool?
+    var keepVisible: Bool?
+    var launcherKey: String { searchKey ?? "cmd+shift+space" }
+
     init() {}
 
     /// A key missing from the file keeps its default.
@@ -25,6 +33,31 @@ struct Config: Codable, Equatable {
         pointerPosition = try values.decodeIfPresent(PointerPosition.self, forKey: .pointerPosition) ?? pointerPosition
         log = try values.decodeIfPresent(Bool.self, forKey: .log) ?? log
         logFolder = try values.decodeIfPresent(String.self, forKey: .logFolder) ?? logFolder
+        searchKey = try values.decodeIfPresent(String.self, forKey: .searchKey)
+        searchFolders = try values.decodeIfPresent([String: [String]].self, forKey: .searchFolders)
+        actions = try values.decodeIfPresent([LauncherAction].self, forKey: .actions)
+        autoQuit = try values.decodeIfPresent([String: Int].self, forKey: .autoQuit)
+        pauseAutoQuit = try values.decodeIfPresent(Bool.self, forKey: .pauseAutoQuit)
+        keepVisible = try values.decodeIfPresent(Bool.self, forKey: .keepVisible)
+        try validate()
+    }
+
+    func validate() throws {
+        for name in (searchFolders ?? [:]).keys where !(name as NSString).expandingTildeInPath.hasPrefix("/") {
+            throw CommandError("Use absolute paths for search folders")
+        }
+        for minutes in (autoQuit ?? [:]).values where !(1...10080).contains(minutes) {
+            throw CommandError("Auto Quit must be 1–10080 minutes")
+        }
+        var names = Set<String>(), prefixes = Set<String>()
+        for action in actions ?? [] {
+            try action.validate()
+            guard names.insert(action.name).inserted else { throw CommandError("Duplicate action name") }
+            if let alias = action.alias, !prefixes.insert(alias.lowercased()).inserted {
+                throw CommandError("Duplicate alias")
+            }
+        }
+        _ = try bindings(self)
     }
 
     var logFolderURL: URL { URL(fileURLWithPath: (logFolder as NSString).expandingTildeInPath) }
@@ -53,6 +86,7 @@ func saveConfig(_ config: Config, to path: String) throws {
 func editConfig(at path: String, or fallback: Config = Config(), _ edit: (inout Config) -> Void) throws -> Config {
     var config = try loadConfig(from: path) ?? fallback
     edit(&config)
+    try config.validate()
     try saveConfig(config, to: path)
     return config
 }
@@ -93,7 +127,6 @@ func changeConfig(_ edit: (inout Config) -> Void) {
     applyConfig()
 }
 
-/// Start, stop or move the log to match the settings.
 func applyConfig() {
     guard config.log else {
         if logSink != nil { log("log-off") }
@@ -126,6 +159,7 @@ let version: String = {
 }()
 
 private func describe(_ error: Error) -> String {
+    if let error = error as? CommandError { return error.message }
     if let error = error as? DecodingError {
         switch error {
         case .typeMismatch(_, let context), .valueNotFound(_, let context), .keyNotFound(_, let context),

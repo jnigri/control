@@ -74,6 +74,24 @@ import Testing
         #expect(SearchRoot(path: dir.path + "/missing").scan() == nil)
     }
 
+    @Test func configuration() throws {
+        let text = #"{"searchKey":"fn+space","actions":[{"name":"Safari","kind":"app","target":"com.apple.Safari","key":"hyper+s"}],"searchFolders":{"~/Projects":["private"]},"autoQuit":{"test":5}}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(text.utf8))
+        #expect(try bindings(config).count == 2)
+        #expect(try Chord("hyper+s") == Chord("ctrl+cmd+shift+opt+s"))
+        #expect(try Chord("fn+s") != Chord("hyper+s"))
+        #expect(try Chord("Globe+s") == Chord("fn+s"))
+        #expect(try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config)) == config)
+        for key in ["s", "shift+s", "option+1", "opt+shift+space", "hyper+s", "wrong+a"] {
+            var next = config
+            next.searchKey = key
+            #expect(throws: CommandError.self) { try next.validate() }
+        }
+        var invalid = config
+        invalid.autoQuit = ["test": 0]
+        #expect(throws: CommandError.self) { try invalid.validate() }
+    }
+
     @Test func arithmetic() {
         #expect(Arithmetic.evaluate("(19.95 * 3) + 5") == "64.85")
         #expect(Arithmetic.evaluate("1+2*3") == "7")
