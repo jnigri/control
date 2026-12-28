@@ -50,6 +50,29 @@ import Testing
         selection.move(1)
         #expect(selection.current?.id == sample[0].id)
     }
+
+    @Test func scanAndRescan() throws {
+        let dir = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let root = SearchRoot(path: dir.path, excluded: ["private"])
+        let fm = FileManager.default
+        for path in ["one", ".cache", "node_modules", "private", "Example.app/Contents"] {
+            let folder = dir.appendingPathComponent(path)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data().write(to: folder.appendingPathComponent("file.txt"))
+        }
+        let rows = try #require(root.scan())
+        #expect(Set(rows.map(\.name)) == ["one","file.txt","Example"])
+        #expect(root.affected(by: dir.path + "/one"))
+        #expect(!root.affected(by: dir.path + "/private"))
+        #expect(!root.affected(by: dir.path + "-other"))
+        #expect(root.scan(cancelled: { true }) == nil)
+        try fm.moveItem(at: dir.appendingPathComponent("one"), to: dir.appendingPathComponent("two"))
+        #expect(root.scan()?.contains { $0.id.hasSuffix("/two/file.txt") } == true)
+        try fm.removeItem(at: dir.appendingPathComponent("two"))
+        #expect(root.scan()?.count == 1)
+        #expect(SearchRoot(path: dir.path + "/missing").scan() == nil)
+    }
 }
 
 extension LauncherTests {
@@ -67,5 +90,64 @@ extension LauncherTests {
             }
         }
         print("Ranking 50000 items in milliseconds, median \(times.sorted()[15]), p95 \(times.sorted()[28])")
+    }
+}
+
+extension LauncherTests {
+    @Test func overlappingRootsAndTilde() {
+        let root = SearchRoot.roots(["~/Projects": []]).last
+        #expect(root?.path == NSHomeDirectory() + "/Projects")
+        let rows = SearchQuery("readme").results([sample, sample], usage: [:])
+        #expect(rows.count == 2)
+    }
+
+    @MainActor @Test func cacheAndReconciliation() async throws {
+        let folder = temporaryFolder(), cacheFolder = temporaryFolder()
+        defer { for url in [folder,cacheFolder] { try? FileManager.default.removeItem(at: url) } }
+        let cache = cacheFolder.appendingPathComponent("test.json")
+        let root = SearchRoot(path: folder.path)
+        let first = folder.appendingPathComponent("one")
+        try Data().write(to: first)
+        try Data("broken cache".utf8).write(to: cache)
+        let catalog = Catalog(cache: cache)
+        func wait(_ condition: () -> Bool) async throws {
+            for _ in 0..<200 {
+                if condition() { return }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            Issue.record("Catalog did not settle")
+        }
+        catalog.configure(roots: [root])
+        try await wait { (try? String(contentsOf: cache, encoding: .utf8).contains("/one")) == true }
+        #expect(catalog.groups.first?.first?.name == "one")
+        try FileManager.default.removeItem(at: folder)
+        catalog.refresh()
+        try await wait { catalog.status.contains("Can't fully read") }
+        #expect(catalog.groups.first?.first?.name == "one")
+        let restored = Catalog(cache: cache)
+        restored.configure(roots: [root])
+        try await wait { restored.groups.first?.first?.name == "one" }
+        restored.configure(roots: [])
+        #expect(restored.groups.isEmpty)
+        catalog.configure(roots: [])
+        try await wait { (try? String(contentsOf: cache, encoding: .utf8)) == "[]" }
+    }
+
+    @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["CONTROL_PANEL_TEST"] == "1"))
+    func directoryEvents() async throws {
+        let dir = temporaryFolder(), cache = temporaryFolder()
+        defer { for url in [dir,cache] { try? FileManager.default.removeItem(at: url) } }
+        let catalog = Catalog(cache: cache.appendingPathComponent("index.json"))
+        catalog.configure(roots: [SearchRoot(path: dir.path)])
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let touch = Process()
+        touch.executableURL = URL(fileURLWithPath: "/usr/bin/touch")
+        touch.arguments = [dir.appendingPathComponent("appeared").path]
+        try touch.run()
+        for _ in 0..<120 {
+            if catalog.groups.first?.first?.name == "appeared" { return }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        Issue.record("External file creation was not reflected in the index")
     }
 }
