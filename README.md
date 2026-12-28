@@ -15,7 +15,7 @@
 - Every window lives on a **desk**. The main monitor shows one desk at a time. Each extra monitor **takes a desk for itself**: the first one desk 0, the next one 9, then 8, down to 2.
 - Pick a window on another desk, with Command + Tab, the Dock or Command + `, and **its desk comes on screen**.
 - Dialogs and fixed-size windows **float**.
-- The **pointer follows**: switch to another window, with a key, Command + Tab or the Dock, and it jumps to the middle of it. A key that moves or resizes the window (full screen, swap, send) takes it along. Show an empty desk and it goes to the middle of that desk. A click leaves it where it is. It can be switched off in the settings.
+- The **pointer follows** when you switch windows with a key, Command + Tab or the Dock. It jumps to the top center of the window by default. In Settings → Pointer, choose **Top** or **Center**, or turn this off. A key that moves or resizes the window (full screen, swap, send) takes the pointer along. An empty desk puts it in the middle of the desk. Clicking a window leaves it where you clicked.
 - The **mouse** works too: drag an edge and the neighbors follow, drop a window on another to trade places, drop it on another monitor to move it there.
 - An unplugged monitor leaves its desk behind: its key shows it on the main monitor. The monitor **gets it back**, in the same layout, when it returns.
 - A window in macOS's own full screen mode (a video, the green button) is **left alone**, and so is everything behind it.
@@ -100,11 +100,13 @@ Menu bar → the gear opens the settings window. What it shows is kept in `~/.co
 {
   "centerPointer" : true,
   "log" : false,
-  "logFolder" : "~/Library/Logs/Control"
+  "logFolder" : "~/Library/Logs/Control",
+  "pointerPosition" : "top"
 }
 ```
 
 - `centerPointer`: the pointer follows the focus (see above). Off, Control never moves the pointer.
+- `pointerPosition` selects `"top"` (the default, 16 points below the top edge) or `"center"` for focused windows.
 - `log`, `logFolder`: the debug log, below.
 
 The file is the source of truth. Control reads it when it starts. After changing it by hand, click

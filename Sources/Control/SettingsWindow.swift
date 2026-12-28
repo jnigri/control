@@ -7,6 +7,8 @@ import AppKit
 final class SettingsWindow: NSObject {
     private(set) var window: NSWindow?
     private let pointerSwitch = NSSwitch()
+    private lazy var pointerPosition = NSSegmentedControl(labels: ["Top", "Center"], trackingMode: .selectOne,
+                                                         target: self, action: #selector(selectPointerPosition))
     private let logSwitch = NSSwitch()
     private let folder = label("", size: 12, color: Asimov.text, mono: true)
     private let problem = NSTextField(wrappingLabelWithString: "")
@@ -28,6 +30,8 @@ final class SettingsWindow: NSObject {
         pointerSwitch.target = self
         pointerSwitch.action = #selector(togglePointer)
         pointerSwitch.controlSize = .small
+        pointerPosition.controlSize = .small
+        pointerPosition.setAccessibilityLabel("Pointer position in window")
         logSwitch.target = self
         logSwitch.action = #selector(toggleLog)
         logSwitch.controlSize = .small
@@ -68,9 +72,8 @@ final class SettingsWindow: NSObject {
 
         let pointerSwitchLine = line([name("Move the pointer to the focused window"), space(), pointerSwitch])
         pointerSwitchLine.edgeInsets.right = 12
-        let pointerNote = note("Switch windows with a key, Command + Tab or the Dock, and the pointer goes to the "
-                               + "middle of the window. Show an empty desk and it goes to the middle of the desk. "
-                               + "A click leaves it where it is.")
+        let pointerNote = note("The pointer follows when you switch windows with a key, Command + Tab or the Dock. "
+                               + "It goes to the center of an empty desk. Clicking a window leaves it where you clicked.")
         let logSwitchLine = line([name("Write a debug log"), space(), logSwitch])
         logSwitchLine.edgeInsets.right = 12
         let logNote = note("Helps find bugs: what macOS reports, what Control does, where each window is. Apps are named "
@@ -79,7 +82,10 @@ final class SettingsWindow: NSObject {
         let titles = [title("POINTER"), title("DEBUG LOG"), title("SETTINGS FILE")]
         let rows: [NSView] = [
             titles[0],
-            Group([pointerSwitchLine]),
+            Group([
+                pointerSwitchLine,
+                line([name("Position in window"), space(), pointerPosition]),
+            ]),
             pointerNote,
             titles[1],
             Group([
@@ -131,6 +137,8 @@ final class SettingsWindow: NSObject {
     /// Show the settings in use.
     func update() {
         pointerSwitch.state = config.centerPointer ? .on : .off
+        pointerPosition.isEnabled = config.centerPointer
+        pointerPosition.selectedSegment = config.pointerPosition == .top ? 0 : 1
         logSwitch.state = config.log ? .on : .off
         folder.stringValue = config.logFolder
         folder.toolTip = config.logFolder
@@ -142,6 +150,12 @@ final class SettingsWindow: NSObject {
     @objc private func togglePointer() {
         let on = pointerSwitch.state == .on
         changeConfig { $0.centerPointer = on }
+        update()
+    }
+
+    @objc private func selectPointerPosition() {
+        let position: PointerPosition = pointerPosition.selectedSegment == 0 ? .top : .center
+        changeConfig { $0.pointerPosition = position }
         update()
     }
 

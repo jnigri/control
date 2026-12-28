@@ -4,9 +4,14 @@ import Foundation
 // and that file is the source of truth: Control reads it when it starts and on "Sync settings",
 // and the settings window writes every change to it.
 
+enum PointerPosition: String, Codable {
+    case top, center
+}
+
 struct Config: Codable, Equatable {
-    /// Move the pointer to the middle of the window that gets the focus, or of an empty desk.
+    /// Move the pointer to the focused window or the middle of an empty desk.
     var centerPointer = true
+    var pointerPosition: PointerPosition = .top
     /// Write the debug log (see `Log.swift`). Off by default: the log says which apps you use.
     var log = false
     var logFolder = "~/Library/Logs/Control"
@@ -17,6 +22,7 @@ struct Config: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         centerPointer = try values.decodeIfPresent(Bool.self, forKey: .centerPointer) ?? centerPointer
+        pointerPosition = try values.decodeIfPresent(PointerPosition.self, forKey: .pointerPosition) ?? pointerPosition
         log = try values.decodeIfPresent(Bool.self, forKey: .log) ?? log
         logFolder = try values.decodeIfPresent(String.self, forKey: .logFolder) ?? logFolder
     }

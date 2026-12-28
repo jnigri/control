@@ -192,7 +192,7 @@ func refresh() {
 }
 
 /// The focus went to another window (Command + Tab, Command + `, the Dock, a key, a new window):
-/// the pointer goes to the middle of that window, now that it is in place. Not after a click on
+/// the pointer follows that window once it is in place. Not after a click on
 /// the window itself, and not when macOS picked the window because another one just closed.
 func followWithPointer(from before: Window?) {
     guard let window = lastFocus, window != before,
@@ -202,14 +202,16 @@ func followWithPointer(from before: Window?) {
     pointAt(window)
 }
 
-/// The pointer goes to the middle of a window, if its desk is on screen and not under a full screen video.
+/// The pointer follows a window if its desk is on screen and not under a full screen video.
 /// Only with the setting on (see `Config.swift`).
 func pointAt(_ window: Window) {
     guard config.centerPointer, let desk = desk(of: window), !isCovered(desk),
           visibleDesks().contains(where: { $0.desk === desk }) else { return }
     let frame = mac.frame(of: window)
     guard !frame.isEmpty else { return }
-    mac.movePointer(to: CGPoint(x: frame.midX, y: frame.midY))
+    // Stay clear of the resize edge, and inside even a very short window.
+    let y = config.pointerPosition == .top ? min(frame.minY + 16, frame.midY) : frame.midY
+    mac.movePointer(to: CGPoint(x: frame.midX, y: y))
 }
 
 /// The pointer goes to the middle of a desk on screen. For an empty desk, which has no window to focus.

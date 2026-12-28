@@ -6,8 +6,29 @@ import Testing
 
 func middle(_ rect: CGRect) -> CGPoint { CGPoint(x: rect.midX, y: rect.midY) }
 
+private func top(_ rect: CGRect) -> CGPoint { CGPoint(x: rect.midX, y: rect.minY + 16) }
+
 extension ControlTests {
+    @Test func switchingWindowsUsesTheTopByDefault() {
+        let a = fake.opens(1)
+        fake.opens(2)
+        #expect(fake.pointer == top(rightHalf))
+        fake.focused = a
+        refresh()
+        #expect(fake.pointer == top(leftHalf))
+    }
+
+    @Test func topStaysInsideAShortWindow() {
+        let a = fake.opens(1, dialog: true)
+        fake.frames[a] = rect(50, 100, 200, 12)
+        pointAt(a)
+        #expect(fake.pointer == CGPoint(x: 150, y: 106))
+    }
+
     @Test func switchingToAnotherWindowPutsThePointerInTheMiddleOfIt() {
+        let old = config
+        defer { config = old }
+        config.pointerPosition = .center
         let a = fake.opens(1), b = fake.opens(2)
         #expect(fake.pointer == middle(rightHalf))
         // Command + Tab back to the first app.
@@ -34,7 +55,7 @@ extension ControlTests {
         let a = fake.opens(1)
         fake.opens(2)
         fake.clicks(a, at: CGPoint(x: 500, y: 815))
-        #expect(fake.pointer == middle(leftHalf))
+        #expect(fake.pointer == top(leftHalf))
     }
 
     @Test func pickingAnAppOnAnotherDeskPutsThePointerOnItsWindowOnceShown() {
@@ -45,12 +66,12 @@ extension ControlTests {
         fake.focused = a
         refresh()
         #expect(current == "1")
-        #expect(fake.pointer == middle(whole))
+        #expect(fake.pointer == top(whole))
     }
 
     /// Before, the pointer stayed put when it was already over the window: a window alone on its
     /// desk covers the spot where the pointer was on the desk before.
-    @Test func showingADeskWithOneWindowPutsThePointerInTheMiddleOfIt() {
+    @Test func showingADeskWithOneWindowPutsThePointerAtItsTop() {
         let a = fake.opens(1)
         fake.opens(2)
         fake.focused = a
@@ -60,11 +81,11 @@ extension ControlTests {
         show("1")
         refresh()   // macOS says the focus moved
         #expect(fake.focused == a)
-        #expect(fake.pointer == middle(leftHalf))
+        #expect(fake.pointer == top(leftHalf))
         show("2")
         refresh()
         #expect(fake.focused == c)
-        #expect(fake.pointer == middle(whole))
+        #expect(fake.pointer == top(whole))
     }
 
     @Test func showingAnEmptyDeskPutsThePointerInItsMiddle() {
@@ -82,13 +103,13 @@ extension ControlTests {
         #expect(fake.focused == a)
     }
 
-    @Test func goingFullscreenAndBackPutsThePointerInTheMiddleOfTheWindow() {
+    @Test func goingFullscreenAndBackPutsThePointerAtTheTopOfTheWindow() {
         fake.opens(1)
         fake.opens(2)
         toggleFullscreen()
-        #expect(fake.pointer == middle(mainMonitor.area))
+        #expect(fake.pointer == top(mainMonitor.area))
         toggleFullscreen()
-        #expect(fake.pointer == middle(rightHalf))
+        #expect(fake.pointer == top(rightHalf))
     }
 
     @Test func movingTheFocusedWindowTakesThePointerAlong() {
@@ -98,13 +119,13 @@ extension ControlTests {
         fake.focused = a
         refresh()
         swap(.right)
-        #expect(fake.pointer == middle(rightHalf))
+        #expect(fake.pointer == top(rightHalf))
         swap(.left)
-        #expect(fake.pointer == middle(leftHalf))
+        #expect(fake.pointer == top(leftHalf))
         toggleFloating()
-        #expect(fake.pointer == middle(fake.frames[a]!))
+        #expect(fake.pointer == top(fake.frames[a]!))
         send(to: "0")
-        #expect(fake.pointer == middle(fake.frames[a]!))
+        #expect(fake.pointer == top(fake.frames[a]!))
         #expect(rightMonitor.area.contains(fake.pointer))
     }
 

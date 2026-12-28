@@ -36,12 +36,14 @@ itself when it shows an empty desk.
 
 The tests assume moving the pointer works and does not get in the way of the mouse.
 
-- [ ] Command + Tab to another app. The pointer jumps to the middle of its window, and moves freely right after.
+- [ ] With the default **Top** selected, Command + Tab to another app. The pointer lands near the top edge, centered horizontally, and moves freely right after.
+- [ ] Select **Center** in Settings → Pointer. Switch apps again. The pointer lands in the middle of the window.
+- [ ] Turn pointer movement off. The position selector is disabled and switching apps leaves the pointer alone. Turn it back on and check that **Center** is still selected.
 - [ ] Click a window of another app. The pointer stays where you clicked.
 - [ ] Option + L to a window of another app. The pointer follows.
 - [ ] Option + L to another window of the same app (two terminal windows). The pointer follows.
 - [ ] Show an empty desk. The pointer goes to the middle of the screen.
-- [ ] With the pointer in the left one of two tiles, show a desk with one window. The pointer goes to its middle.
+- [ ] With the pointer in the left one of two tiles, show a desk with one window. The pointer goes to the selected position in that window.
 - [ ] Option + Shift + Enter (Return), twice. The window fills the desk, then returns to its tile. The pointer follows both times.
 - [ ] With Rex focused, Command + Shift + Enter zooms a pane inside Rex. Option + Shift + Enter zooms the whole Rex window in Control. Option + Shift + F leaves the tiles alone.
 - [ ] With a tile zoomed, Command + Tab to another tiled app on the same desk. Both tiles are visible again.

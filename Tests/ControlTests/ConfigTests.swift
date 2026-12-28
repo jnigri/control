@@ -15,6 +15,7 @@ import Testing
     @Test func withoutAFileThereIsNothingToLoad() throws {
         #expect(try loadConfig(from: path) == nil)
         #expect(Config().centerPointer == true)
+        #expect(Config().pointerPosition == .top)
         #expect(Config().log == false)
         #expect(Config().logFolder == "~/Library/Logs/Control")
     }
@@ -22,28 +23,30 @@ import Testing
     @Test func savingThenLoadingGivesTheSameSettings() throws {
         var config = Config()
         config.centerPointer = false
+        config.pointerPosition = .center
         config.log = true
         config.logFolder = "~/Desktop/logs"
         try saveConfig(config, to: path)
         #expect(try loadConfig(from: path) == config)
         // Written for people too: one setting per line, paths as they are.
         let text = try String(contentsOfFile: path, encoding: .utf8)
-        #expect(text == "{\n  \"centerPointer\" : false,\n  \"log\" : true,\n  \"logFolder\" : \"~/Desktop/logs\"\n}\n")
+        #expect(text == "{\n  \"centerPointer\" : false,\n  \"log\" : true,\n  \"logFolder\" : \"~/Desktop/logs\",\n  \"pointerPosition\" : \"center\"\n}\n")
     }
 
     /// A file from before a setting existed keeps that setting's default.
     @Test func aMissingKeyKeepsItsDefault() throws {
-        try write(#"{"log": true}"#)
+        try write(#"{"log": true, "centerPointer": false}"#)
         let config = try #require(try loadConfig(from: path))
         #expect(config.log)
-        #expect(config.centerPointer)
+        #expect(!config.centerPointer)
+        #expect(config.pointerPosition == .top)
         #expect(config.logFolder == Config().logFolder)
         try write("{}")
         #expect(try loadConfig(from: path) == Config())
     }
 
     @Test func aBrokenFileIsLeftAlone() throws {
-        for broken in ["{ not json", #"{"log": "yes"}"#] {
+        for broken in ["{ not json", #"{"log": "yes"}"#, #"{"pointerPosition": "bottom"}"#] {
             try write(broken)
             #expect(throws: (any Error).self) { try loadConfig(from: path) }
             #expect(throws: (any Error).self) { try editConfig(at: path) { $0.log = true } }
