@@ -38,6 +38,8 @@ final class FakeMac: System {
     var titles: [Window: String] = [:]
     var store: [String: Any] = [:]
     var pointer = CGPoint(x: 999, y: 819)  // a bottom corner of the main monitor, out of every tile
+    var numberless: Set<Window> = []      // macOS does not say their number (missing windows, mostly)
+    var checks = 0                        // how often Control asked to look again later
     var redraws = 0
     var writes = 0
 
@@ -65,13 +67,14 @@ final class FakeMac: System {
     func shouldFloat(_ window: Window) -> Bool { dialogs.contains(window) }
     func isFullScreen(_ window: Window) -> Bool { fullScreen.contains(window) }
     func isMinimized(_ window: Window) -> Bool { minimized.contains(window) }
-    func number(of window: Window) -> CGWindowID? { CGWindowID(pid(of: window)) }
+    func number(of window: Window) -> CGWindowID? { numberless.contains(window) ? nil : CGWindowID(pid(of: window)) }
     func app(of window: Window) -> String? { bundles[window] }
     func appName(of window: Window) -> String? { names[window] }
     func title(of window: Window) -> String { titles[window] ?? "" }
     func movePointer(to point: CGPoint) { pointer = point }
     func saved(_ key: String) -> Any? { store[key] }
     func save(_ value: Any, as key: String) { store[key] = value; writes += 1 }
+    func checkAgain(in seconds: TimeInterval) { checks += 1 }
     func changed() { redraws += 1 }
 
     // What the user and the apps do.
@@ -196,6 +199,7 @@ func restart(on fake: FakeMac) {
     locked = false
     asleep = false
     catchingUpUntil = .distantPast
+    vanishedAt = nil
     lastFocus = nil
     activeDesk = nil
     closedAt = .distantPast

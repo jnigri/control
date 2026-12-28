@@ -54,6 +54,9 @@ protocol System: AnyObject {
     func saved(_ key: String) -> Any?
     func save(_ value: Any, as key: String)
 
+    /// Look at the windows again in a moment, even if nothing happens until then.
+    func checkAgain(in seconds: TimeInterval)
+
     /// The desks changed: time to redraw the menu bar.
     func changed()
 }
@@ -197,6 +200,11 @@ final class Mac: System {
 
     func saved(_ key: String) -> Any? { UserDefaults.standard.object(forKey: key) }
     func save(_ value: Any, as key: String) { UserDefaults.standard.set(value, forKey: key) }
+
+    /// A little later than asked, so the time is over for sure.
+    func checkAgain(in seconds: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.1) { windowsChanged() }
+    }
 
     func changed() { menuBar.update() }
 }

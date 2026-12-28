@@ -62,7 +62,7 @@ private var settled: SavedLayout?
 /// The layout right now.
 func currentLayout() -> SavedLayout {
     func tree(_ node: Node) -> Tree? {
-        if let window = node.window { return mac.number(of: window).map(Tree.window) }
+        if let window = node.window { return number(of: window).map(Tree.window) }
         let first = tree(node.first!), second = tree(node.second!)
         guard let first, let second else { return first ?? second }
         return .split(first, second, node.ratio)
@@ -71,14 +71,14 @@ func currentLayout() -> SavedLayout {
     var frames: [CGWindowID: CGRect] = [:]
     var focused: [String: CGWindowID] = [:]
     for desk in allDesks where !desk.windows.isEmpty {
-        var saved = DeskShape(tree: desk.root.flatMap(tree), fullscreen: desk.fullscreen.flatMap(mac.number(of:)))
+        var saved = DeskShape(tree: desk.root.flatMap(tree), fullscreen: desk.fullscreen.flatMap(number(of:)))
         for window in desk.floating {
-            guard let number = mac.number(of: window) else { continue }
+            guard let number = number(of: window) else { continue }
             saved.floating.append(number)
             frames[number] = hidden[window] ?? mac.frame(of: window)
         }
         shape.desks[desk.name] = saved
-        if let number = desk.lastFocused.flatMap(mac.number(of:)) { focused[desk.name] = number }
+        if let number = desk.lastFocused.flatMap(number(of:)) { focused[desk.name] = number }
     }
     return SavedLayout(since: mac.now, at: mac.now, shape: shape, frames: frames, focused: focused)
 }
@@ -143,7 +143,7 @@ func restore(_ layout: SavedLayout) {
     let saved = Set(layout.shape.desks.values.flatMap { numbers(in: $0) })
     for desk in orderedDesks() {
         for window in desk.windows {
-            guard let number = mac.number(of: window), saved.contains(number) else {
+            guard let number = number(of: window), saved.contains(number) else {
                 opened.append((window, desk, desk.floating.contains(window)))
                 continue
             }

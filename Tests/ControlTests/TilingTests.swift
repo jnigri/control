@@ -418,6 +418,8 @@ extension ControlTests {
         fake.unreported = [b, c]
         fake.now = fake.now.addingTimeInterval(catchUpTime + 1)
         refresh()
+        fake.now = fake.now.addingTimeInterval(doubtTime)
+        refresh()
         #expect(desks["2"]!.tiled.isEmpty)
         fake.now = fake.now.addingTimeInterval(20)
         fake.unreported = []
@@ -427,6 +429,66 @@ extension ControlTests {
         #expect(desks["3"]!.tiled == [c])
         #expect(fake.frames[a] == whole)
         #expect(fake.frames[b] == before[b])
+    }
+
+    /// As the Mac locks, apps may say they have no windows just before macOS tells Control about the
+    /// lock, and macOS does not give the numbers of those windows any more.
+    /// Before, they were taken for closed, and after unlocking all came back on the desk you were on.
+    @Test func windowsThatVanishJustBeforeTheLockKeepTheirPlace() {
+        let a = fake.opens(1), b = fake.opens(2), c = fake.opens(3)
+        let d = fake.opens(4)
+        send(to: "2")
+        let e = fake.opens(5, dialog: true)
+        send(to: "3")
+        show("1")
+        resize(by: resizeStep)
+        let before = fake.frames, layout = currentLayout().shape.desks
+        fake.unreported = [a, b, c, d, e]
+        fake.numberless = fake.unreported
+        refresh()
+        #expect(fake.checks == 1)
+        locked = true
+        fake.now = fake.now.addingTimeInterval(2000)
+        refresh()
+        locked = false
+        fake.unreported = []
+        fake.numberless = []
+        resume()
+        #expect(currentLayout().shape.desks == layout)
+        #expect(fake.frames == before)
+        #expect(history.isEmpty)
+    }
+
+    /// Windows of several apps that really closed together give up their tiles a moment later.
+    @Test func windowsOfSeveralAppsClosedTogetherLeaveAMomentLater() {
+        let a = fake.opens(1), b = fake.opens(2), c = fake.opens(3)
+        fake.focused = a
+        fake.open = [a]
+        refresh()
+        #expect(desks["1"]!.tiled == [a, b, c])
+        refresh()
+        #expect(fake.checks == 1)
+        fake.now = fake.now.addingTimeInterval(doubtTime)
+        refresh()
+        #expect(desks["1"]!.tiled == [a])
+        #expect(fake.frames[a] == whole)
+    }
+
+    /// The windows of one app go missing, and macOS does not give their number any more.
+    /// Before, Control could not tell they were the same ones once they were back.
+    @Test func aMissingWindowWithoutANumberGoesBackToItsDesk() {
+        let a = fake.opens(1), b = fake.opens(2)
+        send(to: "2")
+        show("1")
+        fake.unreported = [b]
+        fake.numberless = [b]
+        refresh()
+        #expect(desks["2"]!.tiled.isEmpty)
+        fake.unreported = []
+        fake.numberless = []
+        refresh()
+        #expect(desks["1"]!.tiled == [a])
+        #expect(desks["2"]!.tiled == [b])
     }
 
     /// A window brought back from the Dock is one you picked: it opens on the desk you are on.

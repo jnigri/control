@@ -41,6 +41,12 @@ var paused: Bool { locked || asleep }
 var catchingUpUntil = Date.distantPast
 let catchUpTime: TimeInterval = 10
 
+/// When windows of several apps went missing all at once. As the Mac locks or goes to sleep, apps
+/// may say they have no windows just before macOS tells Control about it. So for this long, those
+/// windows have not closed. Nil when nothing is in doubt.
+var vanishedAt: Date?
+let doubtTime: TimeInterval = 2
+
 /// The desk the user is on: the one whose window last had the focus, or the one a key last showed.
 /// New windows open there, wherever their app puts them.
 var activeDesk: Desk?
@@ -135,6 +141,18 @@ func refresh() {
             if let why { kept[window] = why } else { leaving.append((window, desk)) }
         }
     }
+    // Windows of several running apps rarely close at the same moment. Change nothing for now, and
+    // look again a little later. A lock or a sleep that comes meanwhile pauses everything.
+    let vanished = leaving.map(\.0).filter { mac.app(of: $0) != nil && !mac.isMinimized($0) }
+    if Set(vanished.map(pid(of:))).count > 1 {
+        if vanishedAt == nil {
+            vanishedAt = mac.now
+            log("vanished", ["windows": vanished.map { tag($0) }, "checkAgainIn": doubtTime])
+            mac.checkAgain(in: doubtTime)
+        }
+        if let vanishedAt, mac.now.timeIntervalSince(vanishedAt) < doubtTime { return }
+    }
+    vanishedAt = nil
     for (window, desk) in leaving {
         let minimized = mac.isMinimized(window)
         log("gone", tag(window, ["desk": desk.name, "minimized": minimized]))
@@ -145,6 +163,7 @@ func refresh() {
     logChange("kept", \.kept, kept) { kept in ["windows": kept.map { tag($0.key, ["why": $0.value]) }] }
     hidden = hidden.filter { desk(of: $0.key) != nil }
     placed = placed.filter { desk(of: $0.key) != nil }
+    knownNumbers = knownNumbers.filter { desk(of: $0.key) != nil }
 
     // New windows join a desk. A window born full screen (a video) waits until it is a normal window.
     let new = live.filter { desk(of: $0) == nil && !mac.isFullScreen($0) }

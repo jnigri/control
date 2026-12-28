@@ -77,7 +77,7 @@ func logChange<Value: Equatable>(_ event: String, _ last: WritableKeyPath<LogMem
 /// A window, for the log: its number, its app's bundle identifier and process number. Never its title.
 func tag(_ window: Window, _ more: [String: Any] = [:]) -> [String: Any] {
     var line = more
-    line["w"] = mac.number(of: window).map { Int($0) as Any } ?? NSNull()
+    line["w"] = number(of: window).map { Int($0) as Any } ?? NSNull()
     line["app"] = mac.app(of: window) ?? "?"
     line["pid"] = Int(pid(of: window))
     return line
@@ -114,7 +114,7 @@ func logLayout() {
         if let cover = desk.fullscreen { now.covering.insert(cover) }
     }
     logChange("layout", \.layout, now) { now in
-        func numbers(_ windows: [Window]) -> [Int] { windows.map { Int(mac.number(of: $0) ?? 0) } }
+        func numbers(_ windows: [Window]) -> [Int] { windows.map { Int(number(of: $0) ?? 0) } }
         return ["current": now.current, "previous": now.previous, "active": now.active,
                 "monitorDesks": Dictionary(uniqueKeysWithValues: now.monitors.map { (String($0), $1) }),
                 "desks": now.desks.mapValues(numbers), "floating": numbers(Array(now.floating)).sorted(),
@@ -145,7 +145,7 @@ func snapshot(_ why: String) -> [String: Any] {
             "monitorDesks": Dictionary(uniqueKeysWithValues: monitorDesks.map { (String($0), $1.name) }),
             "locked": locked, "asleep": asleep, "catchingUp": mac.now < catchingUpUntil,
             "covered": covered.map { Int($0) }.sorted(),
-            "focus": lastFocus.flatMap(mac.number(of:)).map { Int($0) as Any } ?? NSNull(),
+            "focus": lastFocus.flatMap(number(of:)).map { Int($0) as Any } ?? NSNull(),
             "windows": windows]
 }
 

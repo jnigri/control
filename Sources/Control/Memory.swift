@@ -23,6 +23,13 @@ private var startApps: Set<String> = []          // the apps those windows belon
 private var gone: [CGWindowID: (desk: String, at: Date)] = [:]
 private let goneTime: TimeInterval = 3600
 
+/// The number of each window on a desk, noted while macOS still gives it. Once a window goes missing,
+/// macOS mostly does not say its number any more.
+var knownNumbers: [Window: CGWindowID] = [:]
+
+/// The number of a window, or the last one known when macOS does not say.
+func number(of window: Window) -> CGWindowID? { mac.number(of: window) ?? knownNumbers[window] }
+
 /// Read what the last run saved. Call once, before the first refresh.
 func loadSavedDesks() {
     started = mac.now
@@ -34,6 +41,7 @@ func loadSavedDesks() {
     let monitors = mac.saved("monitors") as? [String: String] ?? [:]
     monitorKeys = Dictionary(uniqueKeysWithValues: monitors.compactMap { id, key in CGDirectDisplayID(id).map { ($0, key) } })
     gone = [:]
+    knownNumbers = [:]
     loadHistory()
     startWindows = Set(mac.windows())
     startApps = Set(startWindows.compactMap(mac.app(of:)))
@@ -57,7 +65,7 @@ func savedDesk(for window: Window) -> Desk? {
 /// A window left its desk, maybe for a moment only.
 func rememberGone(_ window: Window, from desk: Desk) {
     gone = gone.filter { mac.now.timeIntervalSince($0.value.at) < goneTime }
-    guard let number = mac.number(of: window) else { return }
+    guard let number = number(of: window) else { return }
     gone[number] = (desk.name, mac.now)
 }
 
@@ -75,7 +83,8 @@ func saveDesks() {
     var oldest: [String: CGWindowID] = [:]
     for desk in allDesks {
         for window in desk.windows {
-            guard let number = mac.number(of: window) else { continue }
+            guard let number = number(of: window) else { continue }
+            knownNumbers[window] = number
             windows[String(number)] = desk.name
             if let app = mac.app(of: window), number < oldest[app] ?? .max {
                 oldest[app] = number

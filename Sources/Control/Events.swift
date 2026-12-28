@@ -10,7 +10,7 @@ private var dragged: Window?
 
 /// Something changed. In the middle of a mouse drag, wait: tiling now would pull the window
 /// out of the user's hand. The end of the drag catches up.
-private func changed() {
+func windowsChanged() {
     if dragged != nil && NSEvent.pressedMouseButtons & 1 == 1 {
         logChange("skip", \.skip, "drag in progress") { ["why": $0] }
         return
@@ -37,14 +37,14 @@ func watchEvents() {
                           (NSWorkspace.activeSpaceDidChangeNotification, "space")] {
         workspace.addObserver(forName: name, object: nil, queue: .main) { note in
             log(event, appLog(note))
-            changed()
+            windowsChanged()
         }
     }
     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                            object: nil, queue: .main) { _ in
         log("monitors-changed")
         logMonitors()
-        changed()
+        windowsChanged()
         // macOS moves windows about for a moment after: see where they ended up.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { logSnapshot("monitors changed") }
     }
@@ -96,7 +96,7 @@ func watchEvents() {
 private func catchUp() {
     resume()
     DispatchQueue.main.asyncAfter(deadline: .now() + catchUpTime + 1) {
-        changed()
+        windowsChanged()
         if !paused { logSnapshot("caught up") }
     }
 }
@@ -135,7 +135,7 @@ private func logHeard(_ element: AXUIElement, _ name: String) {
 /// An app says something happened to one of its windows.
 private func heard(_ element: AXUIElement, _ name: String) {
     logHeard(element, name)
-    guard name == kAXWindowMovedNotification || name == kAXWindowResizedNotification else { return changed() }
+    guard name == kAXWindowMovedNotification || name == kAXWindowResizedNotification else { return windowsChanged() }
     // A window moves or changes size. With the mouse button down, the user is doing it: wait until
     // they let go. Otherwise it is us, or the app itself, and there is nothing to do.
     if NSEvent.pressedMouseButtons & 1 == 1 {
