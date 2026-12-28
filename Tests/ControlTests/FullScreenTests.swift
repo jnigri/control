@@ -157,6 +157,24 @@ extension ControlTests {
         #expect(fake.frames == [a: whole])
     }
 
+    @Test func windowCommandsLeaveNativeFullscreenAlone() {
+        fake.screens = [mainMonitor, rightMonitor]
+        let a = fake.opens(1), b = fake.opens(2)
+        let x = fake.opens(3, on: rightMonitor)
+        let old = fake.entersFullScreen(a)
+        toggleFullscreen()
+        #expect(desks["1"]!.fullscreen == nil)
+        send(to: "0")
+        #expect(desks["1"]!.tiled == [a, b])
+        fake.focus(x)
+        moveFocus(.left)
+        #expect(fake.focused == x)
+        swap(.left)
+        #expect(desks["0"]!.tiled == [x])
+        fake.leavesFullScreen(a, backTo: old)
+        #expect(fake.frames[a] == leftHalf && fake.frames[b] == rightHalf)
+    }
+
     @Test func aMonitorConnectedDuringVideoGetsAClearScreenAfterwards() {
         let parked = fake.opens(1)
         show("2")

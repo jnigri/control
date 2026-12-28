@@ -8,7 +8,7 @@ enum Direction: String { case left, down, up, right }
 /// The focused window and its desk, if Control manages it and the desk is on screen.
 /// After a switch to an empty desk, the focus is still on a window we just hid: keys leave it alone.
 func focusedOnDesk() -> (window: Window, desk: Desk)? {
-    guard let window = mac.focusedWindow(), let desk = desk(of: window),
+    guard let window = mac.focusedWindow(), let desk = desk(of: window), !isCovered(desk),
           visibleDesks().contains(where: { $0.desk === desk }) else { return nil }
     return (window, desk)
 }
@@ -31,6 +31,7 @@ func show(_ key: String) {
         return
     }
     arrange()
+    guard !isCovered(desk) else { return }
     if let window = desk.lastFocused ?? desk.windows.first {
         mac.focus(window)
     } else {
@@ -44,7 +45,7 @@ func show(_ key: String) {
 func send(to key: String) {
     syncMonitors()
     let to = desks[key]!
-    guard let (window, from) = focusedOnDesk(), from !== to else { return }
+    guard let (window, from) = focusedOnDesk(), from !== to, !isCovered(to) else { return }
     move(window, from: from, to: to)
     if key != current && !onMonitor(to) {
         previous = current
@@ -137,7 +138,13 @@ func closest<Key>(_ rects: [(key: Key, value: CGRect)], to from: CGRect, _ direc
 /// visible windows are compared by position.
 func neighbor(of window: Window, _ direction: Direction) -> Window? {
     var frames: [Window: CGRect] = [:]
-    for (desk, area) in visibleDesks() { frames.merge(desk.layout(in: area)) { first, _ in first } }
+    for (desk, area) in visibleDesks() where !isCovered(desk) {
+        if let cover = desk.fullscreen {
+            frames[cover] = area
+        } else {
+            frames.merge(desk.tiles(in: area)) { first, _ in first }
+        }
+    }
     guard let from = frames[window] else { return nil }
     return closest(Array(frames), to: from, direction)
 }
@@ -152,7 +159,7 @@ func moveFocus(_ direction: Direction) {
 /// With no neighbor that way but a monitor, the window moves to that monitor.
 func swap(_ direction: Direction) {
     guard let (window, desk) = focusedOnDesk() else { return }
-    let shown = visibleDesks()
+    let shown = visibleDesks().filter { !isCovered($0.desk) }
     if desk.leaf(of: window) != nil, let other = neighbor(of: window, direction) {
         exchange(window, other)
         activeDesk = Control.desk(of: window)
@@ -238,7 +245,8 @@ func dropped(_ window: Window, at pointer: CGPoint) {
     let tiled = desk.leaf(of: window) != nil
     // The pointer may be in the menu bar or the Dock of the monitor: look at whole monitors.
     let screen = mac.screens.first { $0.frame.contains(pointer) }
-    let target = shown.first { $0.area == screen?.area }?.desk
+    let target = shown.first { $0.area == screen?.area && !isCovered($0.desk) }?.desk
+    guard target != nil || screen == nil else { return }
     let under = tile(at: pointer)
 
     if tiled, desk.fullscreen != window, let before = placed[window],

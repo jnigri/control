@@ -250,7 +250,9 @@ private func coveredMonitors(_ full: [Window]) -> Set<CGDirectDisplayID> {
     })
 }
 
-func isCovered(_ desk: Desk) -> Bool { monitor(of: desk).map(covered.contains) ?? false }
+func isCovered(_ desk: Desk) -> Bool {
+    !covered.isEmpty && (monitor(of: desk).map(covered.contains) ?? false)
+}
 
 /// A new window joins the desk it had before Control started, or the desk it had when it went
 /// missing a moment ago, or else the desk the user is on.
