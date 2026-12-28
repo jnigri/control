@@ -107,7 +107,8 @@ func refresh() {
     syncMonitors()
 
     // Remember which window has focus, so the next new window splits it.
-    if let focused = mac.focusedWindow(), let desk = desk(of: focused) {
+    let focus = mac.focusedWindow()
+    if let focused = focus, let desk = desk(of: focused) {
         desk.lastFocused = focused
         // Only when the focus moves: after the key of an empty monitor, it stays on the old window.
         if focused != lastFocus, visibleDesks().contains(where: { $0.desk === desk }) { activeDesk = desk }
@@ -170,13 +171,19 @@ func refresh() {
 
     // Keep the order apps reported, but never insert the same window twice.
     var seen = managed.union(full)
-    let new = live.filter { seen.insert($0).inserted }
-    for window in new { adopt(window) }
+    for window in live where seen.insert(window).inserted { adopt(window) }
 
-    // A new window has the focus because it just opened, maybe on its saved desk: not a pick.
-    if !catchingUp, mac.focusedWindow().map(new.contains) != true { followFocus() }
+    // A window that just opened may have a saved desk. Remember its focus without switching desks.
     let before = lastFocus
-    lastFocus = mac.focusedWindow()
+    lastFocus = focus
+    if let focus, let desk = desk(of: focus) {
+        if !managed.contains(focus) {
+            desk.lastFocused = focus
+            if visibleDesks().contains(where: { $0.desk === desk }) { activeDesk = desk }
+        } else if !catchingUp && !isCovered(desk) {
+            lastFocus = followFocus(focus, on: desk, from: before)
+        }
+    }
     if lastFocus != before {
         log("focus", lastFocus.map { tag($0, ["desk": desk(of: $0)?.name ?? ""]) } ?? ["w": NSNull()])
     }
@@ -188,7 +195,7 @@ func refresh() {
 /// the pointer goes to the middle of that window, now that it is in place. Not after a click on
 /// the window itself, and not when macOS picked the window because another one just closed.
 func followWithPointer(from before: Window?) {
-    guard let window = mac.focusedWindow(), window != before,
+    guard let window = lastFocus, window != before,
           mac.now.timeIntervalSince(closedAt) >= closeTime else { return }
     let clicked = mac.now.timeIntervalSince(clickedAt) < clickTime
     if clicked && mac.frame(of: window).contains(mac.pointer) { return }
@@ -214,17 +221,21 @@ func pointAt(_ desk: Desk) {
 /// that desk comes on screen. Right after a window closes, macOS picks one on its own: then the
 /// focus goes back to the desk on screen instead. The same when the focus did not move but its
 /// desk went out of sight, with its monitor.
-func followFocus() {
-    guard let window = mac.focusedWindow(), let desk = desk(of: window),
-          !visibleDesks().contains(where: { $0.desk === desk }) else { return }
-    let stays = window == lastFocus || mac.now.timeIntervalSince(closedAt) < closeTime
+private func followFocus(_ window: Window, on desk: Desk, from before: Window?) -> Window? {
+    if visibleDesks().contains(where: { $0.desk === desk }) {
+        // Command + Tab can select a tile behind a zoomed window on this very desk.
+        if window != before, desk.fullscreen != nil { bringUp(window) }
+        return window
+    }
+    let stays = window == before || mac.now.timeIntervalSince(closedAt) < closeTime
     log("follow-focus", tag(window, ["desk": desk.name, "did": stays ? "focus went back" : "desk came up"]))
     if stays {
         let here = desks[current]!
         if let other = here.lastFocused ?? here.windows.first { mac.focus(other) } else { mac.unfocus() }
-    } else {
-        bringUp(window)
+        return mac.focusedWindow()
     }
+    bringUp(window)
+    return window
 }
 
 /// The monitors showing a window in macOS's own full screen mode. That window sits on a Space

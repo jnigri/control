@@ -28,7 +28,7 @@
 
 | Key                       | Action                         |
 | ------------------------- | ------------------------------ |
-| Option + desk key         | Show desk, or focus it if an extra monitor shows it |
+| Option + desk key         | Show desk, or focus it if already visible |
 | Option + Shift + desk key | Send window to desk            |
 | Option + Tab              | Previous desk                  |
 | Option + H/J/K/L          | Focus left/down/up/right       |
@@ -41,7 +41,7 @@
 Desk keys: 0–9 and every letter except F, H, J, K, L.
 
 Use the main Return key for Enter. Option + Shift + Enter fills the desk without switching macOS Spaces.
-Press it again to restore the tile.
+Press it again to restore the tile. Picking another tiled window on that desk also restores the layout.
 
 With a second monitor plugged in, desk 0 is on it: Option + 0 gives it the focus, and Option + Shift + 0
 sends the focused window there. A third monitor takes desk 9, and so on: nine extra monitors at most.

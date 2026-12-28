@@ -394,4 +394,33 @@ extension ControlTests {
         #expect(desks["1"]!.windows == [a])
         #expect(monitorDesks[2]!.floating == [d])
     }
+
+    @Test func theMainDeskKeyBringsFocusBackFromAnotherMonitor() {
+        fake.screens = [mainMonitor, rightMonitor]
+        let a = fake.opens(1, on: mainMonitor)
+        fake.opens(2, on: rightMonitor)
+        show("1")
+        #expect(fake.focused == a)
+        #expect(current == "1" && previous == "1")
+    }
+
+    @Test func newWindowsFollowAWindowSentToAnotherMonitor() {
+        fake.screens = [mainMonitor, rightMonitor]
+        let a = fake.opens(1, on: mainMonitor)
+        send(to: "0")
+        refresh()
+        let b = fake.opens(2, at: mainMonitor)
+        #expect(desks["0"]!.tiled == [a, b])
+    }
+
+    @Test func aDeskRevealedByCommandTabBecomesTheActiveDesk() {
+        fake.screens = [mainMonitor, rightMonitor]
+        let a = fake.opens(1, on: mainMonitor)
+        show("2")
+        fake.opens(2, on: rightMonitor)
+        fake.focus(a)
+        refresh()
+        let b = fake.opens(3, at: rightMonitor)
+        #expect(desks["1"]!.tiled == [a, b])
+    }
 }

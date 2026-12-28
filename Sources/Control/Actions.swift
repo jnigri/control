@@ -18,25 +18,25 @@ func focusedOnDesk() -> (window: Window, desk: Desk)? {
 /// goes to its middle instead.
 func show(_ key: String) {
     syncMonitors()
-    activeDesk = desks[key]!
-    if onMonitor(desks[key]!) {
+    let desk = desks[key]!
+    let extra = onMonitor(desk)
+    activeDesk = desk
+    if extra {
         log("desk", ["did": "focus a monitor's desk", "desk": key])
-        arrange()
-        if let window = desks[key]!.lastFocused ?? desks[key]!.windows.first { mac.focus(window) } else { pointAt(desks[key]!) }
+    } else if key != current {
+        log("desk", ["did": "show", "desk": key, "from": current])
+        previous = current
+        current = key
+    } else if focusedOnDesk()?.desk === desk {
         return
     }
-    guard key != current else { return }
-    log("desk", ["did": "show", "desk": key, "from": current])
-    previous = current
-    current = key
     arrange()
-    // On an empty desk, no window keeps the focus: the hidden one would swallow a click on its
-    // app in the Dock. Picking any app then brings up its desk.
-    if let window = desks[key]!.lastFocused ?? desks[key]!.windows.first {
+    if let window = desk.lastFocused ?? desk.windows.first {
         mac.focus(window)
     } else {
-        mac.unfocus()
-        pointAt(desks[key]!)
+        // An empty main desk must release the hidden window so the Dock can pick it again.
+        if !extra { mac.unfocus() }
+        pointAt(desk)
     }
 }
 
@@ -75,6 +75,7 @@ func bringUp(_ window: Window) {
     guard let desk = desk(of: window) else { return }
     if desk.leaf(of: window) != nil && desk.fullscreen != window { desk.fullscreen = nil }
     desk.lastFocused = window
+    activeDesk = desk
     if !onMonitor(desk), desk.name != current {
         log("desk", tag(window, ["did": "came up for a window", "desk": desk.name, "from": current]))
         previous = current
@@ -93,6 +94,7 @@ func move(_ window: Window, from: Desk, to: Desk, beside target: Window? = nil) 
         to.tile(window, beside: target ?? to.lastFocused)
     }
     to.lastFocused = window
+    activeDesk = to
 }
 
 /// Two tiled windows trade places, even across desks.
@@ -153,6 +155,8 @@ func swap(_ direction: Direction) {
     let shown = visibleDesks()
     if desk.leaf(of: window) != nil, let other = neighbor(of: window, direction) {
         exchange(window, other)
+        activeDesk = Control.desk(of: window)
+        activeDesk?.lastFocused = window
     } else if let here = shown.first(where: { $0.desk === desk })?.area,
               let there = closest(shown.map { (key: $0.area, value: $0.area) }, to: here, direction),
               let beside = shown.first(where: { $0.area == there })?.desk {

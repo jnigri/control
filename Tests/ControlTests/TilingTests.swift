@@ -532,6 +532,23 @@ extension ControlTests {
         #expect(desks["2"]!.tiled == [a])
     }
 
+    @Test func pickingAnotherTileOnTheSameDeskEndsZoom() {
+        let a = fake.opens(1), b = fake.opens(2)
+        toggleFullscreen()
+        fake.focus(a)
+        refresh()
+        #expect(desks["1"]!.fullscreen == nil)
+        #expect(fake.frames == [a: leftHalf, b: rightHalf])
+    }
+
+    @Test func switchingDesksRemembersANewlyOpenedWindow() {
+        fake.opens(1)
+        let b = fake.opens(2)
+        show("2")
+        show("1")
+        #expect(fake.focused == b)
+    }
+
     @Test func aWindowAlreadyInViewIsNotParkedOnTheWayBackToItsDesk() {
         let dialog = fake.opens(1, dialog: true)
         show("2")

@@ -44,6 +44,7 @@ The tests assume moving the pointer works and does not get in the way of the mou
 - [ ] With the pointer in the left one of two tiles, show a desk with one window. The pointer goes to its middle.
 - [ ] Option + Shift + Enter (Return), twice. The window fills the desk, then returns to its tile. The pointer follows both times.
 - [ ] With Rex focused, Command + Shift + Enter zooms a pane inside Rex. Option + Shift + Enter zooms the whole Rex window in Control. Option + Shift + F leaves the tiles alone.
+- [ ] With a tile zoomed, Command + Tab to another tiled app on the same desk. Both tiles are visible again.
 - [ ] Click another app in the Dock. The pointer jumps to its window.
 - [ ] Close a window. The pointer stays where it was.
 
@@ -81,7 +82,8 @@ The tests assume apps report moves and resizes of their windows while the mouse 
 
 - [ ] Plug it in. The menu bar shows a second, empty map. No hidden window shows up on the new monitor (look along its edges: one point at most).
 - [ ] Option + 0 gives the focus to a window on it. The main monitor keeps its desk.
-- [ ] Option + Shift + 0 sends the focused window to it. Option + Shift + 1 sends it back.
+- [ ] Option + Shift + 0 sends the focused window to it. Open another window. It joins the window you sent.
+- [ ] With a window on desk 1, press Option + 1 from the other monitor. Focus returns to desk 1. Option + Shift + 0 and Option + Shift + 1 move it there and back.
 - [ ] Option + Shift + H or L moves the focused window to it, and back.
 - [ ] Drag a window to it. Drop one on a tile there: it splits that tile.
 - [ ] Drag a dialog to it, then change desk on the main monitor. The dialog stays.
