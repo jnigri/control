@@ -78,7 +78,7 @@ import Testing
         let data = Data(example.components(separatedBy: "```").first!.utf8)
         let value = try JSONDecoder().decode(Config.self, from: data)
         #expect(value.actions?.count == 7)
-        #expect(try bindings(value).count == 3)
+        #expect(try bindings(value).count == 4)
     }
 
     @Test func historyBreaksTiesOnly() {

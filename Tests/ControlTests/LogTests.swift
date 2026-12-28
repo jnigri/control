@@ -186,6 +186,7 @@ extension ControlTests {
         var privateConfig = Config()
         privateConfig.searchFolders = ["~/SECRET": []]
         privateConfig.actions = [LauncherAction(name: "SECRET", kind: .script, target: "/bin/echo", arguments: ["SECRET"])]
+        privateConfig.appShortcuts = ["SECRET": "hyper+s"]
         privateConfig.autoQuit = ["SECRET": 3]
         privateConfig.logFolder = "~/SECRET"
         try saveConfig(privateConfig, to: settings)

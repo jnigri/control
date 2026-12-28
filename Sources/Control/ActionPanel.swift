@@ -36,6 +36,7 @@ final class ActionPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
     private static let fieldHeight: CGFloat = 42
     private static let padding: CGFloat = 6
     private static let maxRows = 8
+    private static let recorderHeight: CGFloat = 132
     private let field = NSTextField()
     private let line = NSBox()
     private let scroll = NSScrollView()
@@ -44,8 +45,17 @@ final class ActionPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
     private(set) var shown = [AppAction]()
     private var index = 0
     var isOpen: Bool { !all.isEmpty }
-    var canForceQuit: Bool { all.contains { $0.kind == .force } }
+    /// Takes the new keys. Returns why they cannot be used.
+    private var save: ((Chord) -> String?)?
+    private let recorder = NSView()
+    private let recorderTitle = label("", size: 12, color: Asimov.muted)
+    private let recorderKeys = label("", size: 22, color: Asimov.accent)
+    private let recorderNote = label("", size: 12, color: Asimov.muted)
+    var isRecording: Bool { save != nil }
+    var canKill: Bool { all.contains { $0.kind == .force } }
     var back: () -> Void = {}
+    /// The window has another size or content: put it back in its corner.
+    var changed: () -> Void = {}
 
     init() {
         super.init(size: NSSize(width: Self.width, height: Self.fieldHeight), radius: 12)
@@ -89,6 +99,18 @@ final class ActionPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
         scroll.documentView = table
         table.frame.size.width = scroll.contentSize.width
         card.addSubview(scroll)
+        recorder.frame = NSRect(x: 0, y: 0, width: Self.width, height: Self.recorderHeight)
+        recorder.isHidden = true
+        for (view, y, height) in [(recorderTitle, 98, 18), (recorderKeys, 56, 30), (recorderNote, 14, 32)]
+            as [(NSTextField, CGFloat, CGFloat)] {
+            view.frame = NSRect(x: 14, y: y, width: Self.width - 28, height: height)
+            view.alignment = .center
+            view.lineBreakMode = .byTruncatingMiddle
+            recorder.addSubview(view)
+        }
+        recorderNote.maximumNumberOfLines = 2
+        recorderNote.lineBreakMode = .byWordWrapping
+        card.addSubview(recorder)
     }
 
     func open(_ actions: [AppAction]) {
@@ -101,6 +123,7 @@ final class ActionPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
 
     func dismiss() {
         guard isOpen else { return }
+        stopRecording()
         all = []
         shown = []
         table.reloadData()
@@ -110,8 +133,49 @@ final class ActionPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
 
     /// Bottom right, above the footer. With few results the list hangs lower instead of covering the search bar.
     func place(over rect: NSRect, below bar: CGFloat, above footer: CGFloat) {
-        let y = min(rect.minY + footer, rect.maxY - bar - height(all.count))
+        let y = min(rect.minY + footer, rect.maxY - bar - (isRecording ? Self.recorderHeight : height(all.count)))
         setFrameOrigin(NSPoint(x: rect.maxX - Self.width - 10, y: y))
+    }
+
+    /// Ask for a shortcut in place of the list. Escape goes back to the list.
+    func record(for name: String, save: @escaping (Chord) -> String?) {
+        guard isOpen else { return }
+        self.save = save
+        recordChord = { [weak self] in self?.take($0) }
+        makeFirstResponder(nil)
+        recorderTitle.stringValue = "Shortcut for " + name
+        prompt(Chord.symbols(0), "Include ⌘, ⌃, ⌥ or fn")
+        for view in [field, line, scroll] { view.isHidden = true }
+        recorder.isHidden = false
+        setFrame(NSRect(origin: frame.origin, size: NSSize(width: Self.width, height: Self.recorderHeight)), display: false)
+        changed()
+    }
+
+    private func stopRecording() {
+        guard isRecording else { return }
+        save = nil
+        recordChord = nil
+        recorder.isHidden = true
+        field.isHidden = false
+        filter()
+        makeFirstResponder(field)
+        changed()
+    }
+
+    private func prompt(_ keys: String, _ note: String? = nil, problem: Bool = false) {
+        recorderKeys.stringValue = keys.isEmpty ? "Press keys…" : keys
+        guard let note else { return }
+        recorderNote.stringValue = note
+        recorderNote.textColor = problem ? Asimov.accent : Asimov.muted
+    }
+
+    private func take(_ chord: Chord) {
+        guard let save else { return }
+        guard chord.hasModifier else {
+            prompt(chord.title, "Include ⌘, ⌃, ⌥ or fn", problem: true)
+            return
+        }
+        if let problem = save(chord) { prompt(chord.title, problem, problem: true) } else { back() }
     }
 
     private func listHeight(_ count: Int) -> CGFloat {
@@ -152,6 +216,22 @@ final class ActionPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if isRecording {
+            switch event.type {
+            case .keyDown:
+                if event.isARepeat { return }
+                if event.keyCode == 53 { stopRecording() }
+                else if let chord = Chord(event) { take(chord) }
+                else { prompt("", "Use a letter, a digit or basic punctuation", problem: true) }
+                return
+            case .flagsChanged:
+                let held = Chord.symbols(Chord.flags(event.modifierFlags))
+                // Letting go of the keys leaves a refused shortcut on screen, with the reason.
+                if !held.isEmpty { prompt(held) }
+                return
+            default: break
+            }
+        }
         if event.type == .keyDown, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
             let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
             switch event.keyCode {

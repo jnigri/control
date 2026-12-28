@@ -24,6 +24,7 @@ final class SearchPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
         super.init(size: NSSize(width: 640, height: Self.barHeight), radius: 16)
         delegate = self
         actionPanel.back = { [weak self] in self?.closeActions() }
+        actionPanel.changed = { [weak self] in self?.redraw() }
         let card = contentView!
         let icon = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
         icon.contentTintColor = Asimov.accent
@@ -156,8 +157,8 @@ final class SearchPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
         if let index = selection.index { table.scrollRowToVisible(index) }
         if actionPanel.isOpen {
             actionPanel.place(over: frame, below: Self.barHeight, above: Self.footerHeight)
-            hint.stringValue = "Esc  Back     ↩  Run"
-                + (actionPanel.canForceQuit ? "     Force Quit loses unsaved work" : "")
+            hint.stringValue = actionPanel.isRecording ? "Esc  Back" : "Esc  Back     ↩  Run"
+                + (actionPanel.canKill ? "     Kill loses unsaved work" : "")
         } else if selection.items.isEmpty { hint.stringValue = "No matches" }
         else if selection.current?.isApplication == true {
             hint.stringValue = "↩  Open       ⌘K  Actions       Esc  Close"
@@ -252,7 +253,10 @@ final class SearchPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, 
             icon.contentTintColor = active ? Asimov.accent : Asimov.muted
         }
         view.addSubview(icon)
-        let detail = label(item.detail, size: 12, color: Asimov.muted)
+        // An action that holds the key itself already says so.
+        var shortcut = item.shortcutTitle
+        if case .configured(let action) = item.target, action.key != nil { shortcut = nil }
+        let detail = label([item.detail, shortcut].compactMap { $0 }.joined(separator: "    "), size: 12, color: Asimov.muted)
         let name = label(item.name, size: 15, color: Asimov.text)
         let available = view.bounds.width - 74
         let width = min(available - min(available * 0.53, name.intrinsicContentSize.width + 14),

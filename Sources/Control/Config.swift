@@ -19,6 +19,8 @@ struct Config: Codable, Equatable {
     var searchKey: String?
     var searchFolders: [String: [String]]?
     var actions: [LauncherAction]?
+    /// A key for each app, by bundle identifier: `{"com.apple.Safari": "hyper+s"}`.
+    var appShortcuts: [String: String]?
     var autoQuit: [String: Int]?
     var pauseAutoQuit: Bool?
     var keepVisible: Bool?
@@ -36,6 +38,7 @@ struct Config: Codable, Equatable {
         searchKey = try values.decodeIfPresent(String.self, forKey: .searchKey)
         searchFolders = try values.decodeIfPresent([String: [String]].self, forKey: .searchFolders)
         actions = try values.decodeIfPresent([LauncherAction].self, forKey: .actions)
+        appShortcuts = try values.decodeIfPresent([String: String].self, forKey: .appShortcuts)
         autoQuit = try values.decodeIfPresent([String: Int].self, forKey: .autoQuit)
         pauseAutoQuit = try values.decodeIfPresent(Bool.self, forKey: .pauseAutoQuit)
         keepVisible = try values.decodeIfPresent(Bool.self, forKey: .keepVisible)

@@ -54,13 +54,16 @@ extension SearchItem {
 struct AppAction {
     enum Kind: String {
         case open = "Open", reveal = "Reveal in Finder", copy = "Copy Path"
-        case quit = "Quit", force = "Force Quit"
+        case record = "Set Shortcut…", unbind = "Remove Shortcut"
+        case quit = "Quit", force = "Kill"
 
         var symbol: String {
             switch self {
             case .open: "arrow.up.forward.app"
             case .reveal: "folder"
             case .copy: "doc.on.doc"
+            case .record: "keyboard"
+            case .unbind: "delete.left"
             case .quit: "power"
             case .force: "exclamationmark.octagon"
             }
@@ -70,6 +73,13 @@ struct AppAction {
     let kind: Kind
     let detail: String
     let perform: () -> Void
+
+    /// The shortcut part of the menu. Only apps with a bundle identifier can have one.
+    struct Key {
+        let title: String?
+        let record: () -> Void
+        let remove: () -> Void
+    }
 
     /// The actions that match, best first. An empty query keeps the menu order.
     static func filter(_ actions: [AppAction], _ text: String) -> [AppAction] {
@@ -81,7 +91,7 @@ struct AppAction {
         return hits.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.map(\.2)
     }
 
-    static func menu(for row: SearchItem, running: [RunningApp],
+    static func menu(for row: SearchItem, running: [RunningApp], key: Key? = nil,
                      choose: @escaping (SearchItem, Bool, Bool) -> Void,
                      quit: @escaping (RunningApp, Bool) -> Void) -> [AppAction] {
         let matches: [RunningApp]
@@ -99,6 +109,10 @@ struct AppAction {
         if row.target.path != nil {
             items.append(AppAction(kind: .reveal, detail: "⌘↩") { choose(row, true, false) })
             items.append(AppAction(kind: .copy, detail: "⌘⇧C") { choose(row, false, true) })
+        }
+        if let key {
+            items.append(AppAction(kind: .record, detail: key.title ?? "", perform: key.record))
+            if key.title != nil { items.append(AppAction(kind: .unbind, detail: "", perform: key.remove)) }
         }
         for app in matches {
             let name = (app.path as NSString).lastPathComponent as NSString

@@ -164,7 +164,15 @@ final class Launcher {
     }
 
     func actions(for row: SearchItem) -> [AppAction] {
-        AppAction.menu(for: row, running: RunningApp.snapshot(), choose: choose) { [weak self] app, force in
+        let key = row.bundle.map { bundle in
+            AppAction.Key(title: row.shortcutTitle, record: { [weak self] in
+                self?.panel.actionPanel.record(for: row.name) { setAppShortcut($0, for: bundle) }
+            }, remove: { [weak self] in
+                if let problem = setAppShortcut(nil, for: bundle) { self?.close(); self?.failure(problem) }
+                else { self?.panel.actionPanel.back() }
+            })
+        }
+        return AppAction.menu(for: row, running: RunningApp.snapshot(), key: key, choose: choose) { [weak self] app, force in
             guard let self, self.active, !paused else { return }
             self.close()
             if !app.requestQuit(force) { self.failure("The app already exited or macOS declined the request.") }

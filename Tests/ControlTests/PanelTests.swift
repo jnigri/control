@@ -126,7 +126,7 @@ extension PanelTests {
         #expect(popup.frame.maxX < panel.frame.maxX && popup.frame.midX > panel.frame.midX)
         #expect(popup.frame.maxY <= panel.frame.maxY - 64)
         let open = popup.frame
-        try type("fq")
+        try type("kl")
         #expect(popup.shown.map(\.kind) == [.force])
         #expect(popup.frame.minY == open.minY && popup.frame.height < open.height)
         try type("zzz")
@@ -170,9 +170,9 @@ extension PanelTests {
         #expect(requests == [101, -101])
         func find(_ text: String) -> [AppAction.Kind] { AppAction.filter(actions, text).map(\.kind) }
         #expect(find("") == actions.map(\.kind))
-        #expect(find("quit") == [.quit, .force])
-        #expect(find("FQ") == [.force])
-        #expect(find("f q") == [.force])
+        #expect(find("quit") == [.quit])
+        #expect(find("KILL") == [.force])
+        #expect(find("f r") == [.reveal])
         #expect(find("cpth") == [.copy])
         #expect(find("finder") == [.reveal])
         #expect(find("zzz").isEmpty)
