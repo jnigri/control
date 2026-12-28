@@ -131,6 +131,9 @@ func changeConfig(_ edit: (inout Config) -> Void) {
 func applyConfig() {
     launcher.configure()
     autoQuit.configure()
+    do { try updateBindings(config) } catch {
+        if configError == nil { configError = describe(error) }
+    }
     guard config.log else {
         if logSink != nil { log("log-off") }
         logSink = nil
