@@ -73,6 +73,41 @@ import Testing
         #expect(root.scan()?.count == 1)
         #expect(SearchRoot(path: dir.path + "/missing").scan() == nil)
     }
+
+    @Test func arithmetic() {
+        #expect(Arithmetic.evaluate("(19.95 * 3) + 5") == "64.85")
+        #expect(Arithmetic.evaluate("1+2*3") == "7")
+        #expect(Arithmetic.evaluate("8/4/2") == "1")
+        #expect(Arithmetic.evaluate("-.5 * 4") == "-2")
+        for invalid in ["", "234", "1/0", "1+2x", "(2+3", "4..5+6", "5 +", "1 2+3", "1/(2-2)"] {
+            #expect(Arithmetic.evaluate(invalid) == nil)
+        }
+    }
+
+    @Test func searchesRequireAnExplicitPrefix() throws {
+        #expect(specialResult("project", actions: []) == nil)
+        let action = LauncherAction(name: "Docs", kind: .web, target: "https://example.com/?q={query}", alias: "docs")
+        try action.validate()
+        let row = try #require(specialResult("docs a/b & c#?", actions: [action]))
+        #expect(row.target == .web(URL(string: "https://example.com/?q=a%2Fb%20%26%20c%23%3F")!))
+        #expect(!row.remember)
+        #expect(webURL(template: "file:///{query}", query: "x") == nil)
+    }
+
+    @Test func scriptsReceiveLiteralArguments() async {
+        func run(_ value: LauncherAction) async -> String? {
+            await withCheckedContinuation { continuation in
+                ScriptRunner.run(value) { continuation.resume(returning: $0) }
+            }
+        }
+        let literal = "quoted ' $HOME ; $(date)"
+        let action = LauncherAction(name: "test", kind: .script, target: "/bin/test", arguments: [literal, "=", literal])
+        #expect(await run(action) == nil)
+        #expect(await run(LauncherAction(name: "missing", kind: .script, target: "/no/such/script")) != nil)
+        #expect(await run(LauncherAction(name: "fails", kind: .script, target: "/usr/bin/false")) != nil)
+        let slow = LauncherAction(name: "slow", kind: .script, target: "/bin/sleep", arguments: ["4"], timeout: 1)
+        #expect(await run(slow) == "Timed out")
+    }
 }
 
 extension LauncherTests {
