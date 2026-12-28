@@ -5,6 +5,25 @@ import Testing
 // Build the AppKit views without registering hotkeys, observing apps or managing any windows.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["CONTROL_PANEL_TEST"] == "1"))
 struct PanelTests {
+    @MainActor @Test func selectAllReplacesTheEntireQuery() throws {
+        _ = NSApplication.shared
+        let panel = SearchPanel()
+        let field = try #require(panel.contentView?.subviews.compactMap { $0 as? NSTextField }.first)
+        field.stringValue = "Résumé 📄"
+        panel.makeFirstResponder(field)
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.setSelectedRange(NSRange(location: 2, length: 0))
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                                 timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                 characters: "a", charactersIgnoringModifiers: "a",
+                                                 isARepeat: false, keyCode: 0))
+        panel.sendEvent(event)
+        #expect(editor.selectedRange() == NSRange(location: 0, length: field.stringValue.utf16.count))
+        editor.insertText("Ghostty", replacementRange: editor.selectedRange())
+        #expect(panel.input == "Ghostty")
+        panel.dismiss()
+    }
+
     @MainActor @Test func renderPanel() throws {
         _ = NSApplication.shared
         let panel = SearchPanel()

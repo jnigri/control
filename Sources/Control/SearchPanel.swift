@@ -171,11 +171,17 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
             let cmd = event.modifierFlags.contains(.command)
+            let commandOnly = event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command
+            // This accessory app has no Edit menu to route Select All to the field editor.
+            if commandOnly, event.charactersIgnoringModifiers?.lowercased() == "a" {
+                field.selectText(nil)
+                return
+            }
             switch event.keyCode {
             case 53:
                 if actions.isEmpty { launcher.close() } else { accept(.actions) }
                 return
-            case 40 where event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command:
+            case 40 where commandOnly:
                 if !event.isARepeat { accept(.actions) }
                 return
             case 125, 126:
