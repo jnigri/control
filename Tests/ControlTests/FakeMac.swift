@@ -40,6 +40,7 @@ final class FakeMac: System {
     var pointer = CGPoint(x: 999, y: 819)  // a bottom corner of the main monitor, out of every tile
     var numberless: Set<Window> = []      // macOS does not say their number (missing windows, mostly)
     var checks = 0                        // how often Control asked to look again later
+    var positionWrites: [Window] = []
     var redraws = 0
     var writes = 0
 
@@ -53,6 +54,7 @@ final class FakeMac: System {
     func frame(of window: Window) -> CGRect { frames[window] ?? .zero }
 
     func setPosition(_ window: Window, _ point: CGPoint) {
+        positionWrites.append(window)
         guard let old = frames[window], !fullScreen.contains(window) else { return }
         frames[window] = CGRect(origin: point, size: old.size)
     }

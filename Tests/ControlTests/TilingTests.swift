@@ -532,6 +532,16 @@ extension ControlTests {
         #expect(desks["2"]!.tiled == [a])
     }
 
+    @Test func aWindowAlreadyInViewIsNotParkedOnTheWayBackToItsDesk() {
+        let dialog = fake.opens(1, dialog: true)
+        show("2")
+        fake.frames[dialog] = whole
+        fake.positionWrites = []
+        show("1")
+        #expect(fake.positionWrites.isEmpty)
+        #expect(fake.frames[dialog] == rect(300, 270, 400, 300))
+    }
+
     @Test func aDuplicateWindowReportOnlyMakesOneTile() {
         let a = window(1)
         fake.open = [a, a]

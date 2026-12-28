@@ -156,4 +156,15 @@ extension ControlTests {
         fake.leavesFullScreen(a, backTo: old)
         #expect(fake.frames == [a: whole])
     }
+
+    @Test func aMonitorConnectedDuringVideoGetsAClearScreenAfterwards() {
+        let parked = fake.opens(1)
+        show("2")
+        let player = fake.opens(2)
+        let old = fake.entersFullScreen(player)
+        fake.plugs([mainMonitor, rightMonitor])
+        refresh()
+        fake.leavesFullScreen(player, backTo: old)
+        #expect(visibleArea(of: parked, on: fake) == 1)
+    }
 }

@@ -280,26 +280,8 @@ func arrange() {
     guard !mac.screens.isEmpty else { return }
     syncMonitors()
 
-    // When monitors come, go or move, the corner that hid the parked windows may now be in view.
-    let frames = mac.screens.map(\.frame)
-    if frames != parkedOn {
-        parkedOn = frames
-        for (window, old) in hidden {
-            log("repark", tag(window, ["why": "monitors changed", "to": spot(parkingSpot(for: old.size, on: frames))]))
-            mac.setPosition(window, parkingSpot(for: old.size, on: frames))
-        }
-    }
-    // A parked window may be back in view all the same: macOS pulls windows back a moment after
-    // monitors change, and an app busy waking up may not take the move. Park it again.
-    for window in hidden.keys {
-        let now = mac.frame(of: window)
-        if frames.contains(where: { inView(now, on: $0) }) {
-            log("repark", tag(window, ["why": "back in view", "found": box(now),
-                                       "to": spot(parkingSpot(for: now.size, on: frames))]))
-            mac.setPosition(window, parkingSpot(for: now.size, on: frames))
-        }
-    }
 
+    let frames = mac.screens.map(\.frame)
     let shown = visibleDesks()
     for (desk, area) in shown where !isCovered(desk) {
         for (window, rect) in desk.layout(in: area) {
@@ -316,12 +298,19 @@ func arrange() {
             }
         }
     }
-    for desk in allDesks where !isCovered(desk) && !shown.contains(where: { $0.desk === desk }) {
-        for window in desk.windows where hidden[window] == nil { hide(window) }
+    // All hidden desks belong to the main monitor. If it is covered by a video,
+    // remember to check for monitor changes when we can move their windows again.
+    if !isCovered(desks[current]!) {
+        for desk in allDesks where !shown.contains(where: { $0.desk === desk }) {
+            for window in desk.windows {
+                park(window, on: frames, monitorsChanged: frames != parkedOn)
+            }
+        }
+        parkedOn = frames
     }
-    mac.changed()
     saveDesks()
     noteLayout()
+    mac.changed()
     logLayout()
 }
 
@@ -353,13 +342,23 @@ func follow(_ old: CGRect, to area: CGRect) -> CGRect {
     return inSight(old.offsetBy(dx: area.minX - from.minX, dy: area.minY - from.minY), on: area)
 }
 
-/// Park a window out of sight.
-func hide(_ window: Window) {
-    // After a crash of Control the window may still be parked: don't take that for its real place.
-    let old = inSight(mac.frame(of: window), on: mac.screens[0].area)
-    hidden[window] = old
-    log("park", tag(window, ["from": box(old), "to": spot(parkingSpot(for: old.size, on: mac.screens.map(\.frame)))]))
-    mac.setPosition(window, parkingSpot(for: old.size, on: mac.screens.map(\.frame)))
+/// Park a window when its desk disappears, monitors change, or macOS pulls it back into view.
+/// Use its real size for the corner, even if its saved frame had to be made smaller.
+private func park(_ window: Window, on frames: [CGRect], monitorsChanged: Bool) {
+    let now = mac.frame(of: window)
+    guard !now.isEmpty else { return }
+    let parked = hidden[window] != nil
+    if parked && !monitorsChanged && !frames.contains(where: { inView(now, on: $0) }) { return }
+    let corner = parkingSpot(for: now.size, on: frames)
+    if !parked {
+        // After a crash the window may already be parked. Save a reachable frame.
+        hidden[window] = inSight(now, on: mac.screens[0].area)
+        log("park", tag(window, ["from": box(now), "to": spot(corner)]))
+    } else {
+        log("repark", tag(window, ["why": monitorsChanged ? "monitors changed" : "back in view",
+                                  "found": box(now), "to": spot(corner)]))
+    }
+    mac.setPosition(window, corner)
 }
 
 /// Whether a window shows on a monitor. A parked window keeps a sliver 1 point wide in view, and

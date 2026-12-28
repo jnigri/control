@@ -41,7 +41,7 @@ extension ControlTests {
             case 3 where !reported.isEmpty:
                 let busiest = allDesks.max { $0.tiled.count < $1.tiled.count }!.tiled
                 fake.closes((crowded ? busiest : reported).randomElement(using: &random)!)
-            case 4, 5 where !reported.isEmpty:
+            case 4...5 where !reported.isEmpty:
                 // Click a window you can see.
                 if let window = visible.flatMap(\.desk.windows).randomElement(using: &random) { fake.focus(window) }
                 refresh()
@@ -160,7 +160,7 @@ func expectRules(_ fake: FakeMac, _ when: String) {
             // Off screen: one point shows, no more (and no less, or macOS would move the window back).
             for window in desk.windows {
                 #expect(hidden[window] != nil, comment)
-                #expect(visibleArea(of: window, on: fake) == 1, comment)
+                #expect(visibleArea(of: window, on: fake) == 1, "\(when): \(fake.frames[window]!) was \(String(describing: hidden[window])) on \(fake.screens.map(\.frame))")
             }
         }
     }
