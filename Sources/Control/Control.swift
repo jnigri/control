@@ -114,7 +114,9 @@ func refresh() {
     }
 
     let live = mac.windows()
-    covered = coveredMonitors(live)
+    let reported = Set(live)
+    let full = live.filter(mac.isFullScreen)
+    covered = coveredMonitors(full)
 
     // Closed or minimized windows leave their desk. Their neighbor takes the space.
     // Not on a covered monitor: there, apps stop reporting windows that are still open.
@@ -134,7 +136,7 @@ func refresh() {
     var kept: [Window: String] = [:]
     var leaving: [(Window, Desk)] = []
     for desk in allDesks {
-        for window in desk.windows where !live.contains(window) {
+        for window in desk.windows where !reported.contains(window) {
             let why = catchingUp ? "catching up" : isCovered(desk) ? "covered monitor"
                 : silent.contains(pid(of: window)) ? "silent app"
                 : !covered.isEmpty && hidden[window] != nil ? "hidden beside full screen" : nil
@@ -161,12 +163,14 @@ func refresh() {
         closedAt = mac.now
     }
     logChange("kept", \.kept, kept) { kept in ["windows": kept.map { tag($0.key, ["why": $0.value]) }] }
-    hidden = hidden.filter { desk(of: $0.key) != nil }
-    placed = placed.filter { desk(of: $0.key) != nil }
-    knownNumbers = knownNumbers.filter { desk(of: $0.key) != nil }
+    let managed = Set(allDesks.flatMap(\.windows))
+    hidden = hidden.filter { managed.contains($0.key) }
+    placed = placed.filter { managed.contains($0.key) }
+    knownNumbers = knownNumbers.filter { managed.contains($0.key) }
 
-    // New windows join a desk. A window born full screen (a video) waits until it is a normal window.
-    let new = live.filter { desk(of: $0) == nil && !mac.isFullScreen($0) }
+    // Keep the order apps reported, but never insert the same window twice.
+    var seen = managed.union(full)
+    let new = live.filter { seen.insert($0).inserted }
     for window in new { adopt(window) }
 
     // A new window has the focus because it just opened, maybe on its saved desk: not a pick.
@@ -225,8 +229,7 @@ func followFocus() {
 
 /// The monitors showing a window in macOS's own full screen mode. That window sits on a Space
 /// of its own, and apps do not report the windows left behind on the Space it covers.
-func coveredMonitors(_ live: [Window]) -> Set<CGDirectDisplayID> {
-    let full = live.filter(mac.isFullScreen)
+private func coveredMonitors(_ full: [Window]) -> Set<CGDirectDisplayID> {
     if full.isEmpty { return [] }
     // Without separate Spaces, one full screen window takes over every monitor.
     if !mac.separateSpaces { return Set(mac.screens.map(\.id)) }

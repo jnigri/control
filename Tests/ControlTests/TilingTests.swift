@@ -531,4 +531,13 @@ extension ControlTests {
         #expect(fake.frames[a] == parked)
         #expect(desks["2"]!.tiled == [a])
     }
+
+    @Test func aDuplicateWindowReportOnlyMakesOneTile() {
+        let a = window(1)
+        fake.open = [a, a]
+        fake.frames[a] = leftHalf
+        refresh()
+        #expect(desks["1"]!.tiled == [a])
+        #expect(fake.frames[a] == whole)
+    }
 }
