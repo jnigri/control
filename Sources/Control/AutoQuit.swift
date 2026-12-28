@@ -84,6 +84,7 @@ final class AutoQuit {
     private func arm() {
         timer?.invalidate()
         instances = instances.filter { schedule.pending[$0.key] != nil }
+        if settingsWindow.window?.isVisible == true { settingsWindow.updateLauncher() }
         guard !stopped, let date = schedule.pending.values.map(\.date).min() else { return }
         timer = Timer.scheduledTimer(withTimeInterval: max(0.1, date.timeIntervalSinceNow), repeats: false) {
             [weak self] _ in self?.check()

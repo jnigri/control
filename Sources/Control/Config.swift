@@ -129,6 +129,7 @@ func changeConfig(_ edit: (inout Config) -> Void) {
 
 /// Apply launcher settings independently of whether logging is enabled.
 func applyConfig() {
+    launcher.configure()
     autoQuit.configure()
     guard config.log else {
         if logSink != nil { log("log-off") }

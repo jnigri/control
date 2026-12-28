@@ -66,6 +66,7 @@ func watchEvents() {
                           (NSWorkspace.screensDidSleepNotification, "screensDidSleep")] {
         workspace.addObserver(forName: name, object: nil, queue: .main) { _ in
             asleep = true
+            launcher.close()
             autoQuit.configure()
             log("sleep", ["heard": heard, "locked": locked])
         }
@@ -81,6 +82,7 @@ func watchEvents() {
     let distributed = DistributedNotificationCenter.default()
     distributed.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
         locked = true
+        launcher.close()
         autoQuit.configure()
         log("lock", ["asleep": asleep])
     }
@@ -111,6 +113,7 @@ func watchEvents() {
 private func catchUp() {
     resume()
     autoQuit.configure()
+    if !paused { launcher.catalog.refresh() }
     DispatchQueue.main.asyncAfter(deadline: .now() + catchUpTime + 1) {
         windowsChanged()
         if !paused { logSnapshot("caught up") }

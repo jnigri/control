@@ -72,6 +72,10 @@ final class MenuBar: NSObject {
         let space = NSView()
         space.setContentHuggingPriority(.defaultLow, for: .horizontal)
         rows.append(Row([space,
+                         IconButton("magnifyingglass", help: "Search apps, files and windows") { [unowned self] in
+                             close()
+                             launcher.toggle()
+                         },
                          IconButton("clock.arrow.circlepath", help: "Go back to an earlier layout") { [unowned self] in
                              flip(toHistory: !showingHistory)
                          },

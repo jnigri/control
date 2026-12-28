@@ -145,6 +145,23 @@ import Testing
     }
 }
 
+extension ControlTests {
+    @Test func launcherFocusAndStaleResults() {
+        let first = fake.opens(1, app: "test")
+        show("3")
+        let second = fake.opens(2, app: "test")
+        #expect(focusExistingApp("test"))
+        #expect(fake.focused == second)
+        #expect(!focusExistingApp("missing"))
+        #expect(!focusSelectedWindow(1, owner: 2))
+        #expect(focusSelectedWindow(1, owner: 1))
+        #expect(current == "1" && previous == "3" && fake.focused == first)
+        fake.closes(second)
+        #expect(!focusSelectedWindow(2, owner: 2))
+        #expect(current == "1")
+    }
+}
+
 extension LauncherTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CONTROL_BENCHMARK"] == "1"))
     func searchBenchmark() {
