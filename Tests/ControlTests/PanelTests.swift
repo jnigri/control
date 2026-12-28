@@ -34,3 +34,67 @@ struct PanelTests {
         #expect(table.numberOfRows == 0)
     }
 }
+
+extension PanelTests {
+    @MainActor @Test func appActionsStayOnTheSelectedInstance() throws {
+        _ = NSApplication.shared
+        let panel = SearchPanel()
+        var requests = [Bool]()
+        let app = RunningApp(path: "/Applications/Example.app", bundle: "example", pid: 12) { force in
+            requests.append(force)
+            return true
+        }
+        panel.actionsForItem = { row in
+            AppAction.menu(for: row, running: [app], choose: { _, _, _ in Issue.record("Unexpected open") },
+                           quit: { target, force in _ = target.requestQuit(force) })
+        }
+        func press(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+                                                     timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                     characters: "", charactersIgnoringModifiers: "",
+                                                     isARepeat: false, keyCode: code))
+            panel.sendEvent(event)
+        }
+        let scroll = try #require(panel.contentView?.subviews.compactMap { $0 as? NSScrollView }.first)
+        let table = try #require(scroll.documentView as? NSTableView)
+        let row = SearchItem(path: app.path)
+        panel.beginQuery()
+        try press(40, .command)
+        panel.present([row], fresh: true)
+        #expect(table.numberOfRows == 5)
+        try press(53)
+        #expect(table.numberOfRows == 1)
+        try press(40, .command)
+        panel.present([SearchItem(path: "/Applications/Other.app")], fresh: false)
+        #expect(table.numberOfRows == 5)
+        for _ in 0..<4 { try press(125) }
+        #expect(requests.isEmpty)
+        try press(36)
+        #expect(requests == [true])
+        panel.dismiss()
+    }
+}
+
+@Suite struct AppActionTests {
+    @Test func actionsMatchTheApplication() {
+        let row = SearchItem(path: "/Applications/Example.app")
+        let instance = RunningApp(path: row.id, bundle: "example", pid: 101) { _ in true }
+        let copy = RunningApp(path: "/Other/Example.app", bundle: "example", pid: 102) { _ in true }
+        var requests = [pid_t]()
+        func menu(_ item: SearchItem, _ apps: [RunningApp]) -> [AppAction] {
+            AppAction.menu(for: item, running: apps, choose: { _, _, _ in }, quit: { app, force in
+                requests.append(force ? -app.pid : app.pid)
+            })
+        }
+        #expect(menu(row, []).map(\.kind) == [.open, .reveal, .copy])
+        #expect(menu(SearchItem(path: "/tmp/example.txt"), [instance]).isEmpty)
+        let actions = menu(row, [copy, instance])
+        #expect(actions.map(\.kind) == [.open, .reveal, .copy, .quit, .force])
+        actions.first { $0.kind == .quit }?.perform()
+        actions.first { $0.kind == .force }?.perform()
+        #expect(requests == [101, -101])
+        let alias = LauncherAction(name: "Alias", kind: .app, target: "example").item
+        let instances = menu(alias, [instance, copy]).filter { $0.kind == .force }
+        #expect(instances.map(\.detail) == ["Example · PID 101", "Example · PID 102"])
+    }
+}

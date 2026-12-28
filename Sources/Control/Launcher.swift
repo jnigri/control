@@ -40,6 +40,7 @@ final class Launcher {
     private lazy var panel = SearchPanel()
     private var commands = [SearchItem]()
     private var windows = [SearchItem]()
+    private var runningApps = [SearchItem]()
     private let matching = OperationQueue()
     private let titles = OperationQueue()
     private let historyKey = "launcherSelections"
@@ -79,6 +80,8 @@ final class Launcher {
         menuBar.close()
         active = true
         session += 1
+        // Include apps outside the indexed folders, even if they have no windows.
+        runningApps = RunningApp.snapshot().map { SearchItem(path: $0.path) }
         panel.show()
         search()
         loadWindows()
@@ -93,6 +96,7 @@ final class Launcher {
         matching.cancelAllOperations()
         titles.cancelAllOperations()
         windows = []
+        runningApps = []
         panel.dismiss()
     }
 
@@ -128,7 +132,7 @@ final class Launcher {
         guard active else { return }
         generation += 1
         let version = generation, input = panel.input
-        let groups = catalog.groups + [windows, commands], counts = usage
+        let groups = catalog.groups + [runningApps, windows, commands], counts = usage
         let special = specialResult(input, actions: config.actions ?? [])
         let fresh = lastQuery != input
         if fresh {
@@ -148,6 +152,14 @@ final class Launcher {
             }
         }
         matching.addOperation(operation)
+    }
+
+    func actions(for row: SearchItem) -> [AppAction] {
+        AppAction.menu(for: row, running: RunningApp.snapshot(), choose: choose) { [weak self] app, force in
+            guard let self, self.active, !paused else { return }
+            self.close()
+            if !app.requestQuit(force) { self.failure("The app already exited or macOS declined the request.") }
+        }
     }
 
     func choose(_ row: SearchItem, revealInFinder: Bool = false, copyPath: Bool = false) {

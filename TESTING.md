@@ -167,3 +167,6 @@ excluding app discovery, icon loading, screen drawing and opening the result.
   and with an unsaved document. Cancel the save prompt. Control must respect that choice.
 - [ ] Follow the [Spotlight comparison](ROADMAP.md#release-check-against-spotlight) before
   switching the main shortcut. Record results locally, outside the repository.
+- [ ] Search for a disposable app with no unsaved work. Press ⌘K. Only a running app
+  should show Quit and Force Quit. Escape returns to the original results. Reopen actions
+  and click Force Quit. Check that the selected instance closes and no other app does.

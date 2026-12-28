@@ -10,7 +10,11 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     private var outside: Any?
     private var waiting = false
     private var queuedMovement = 0
-    private var queued: (Bool, Bool)?
+    private enum Request { case open, reveal, copy, actions }
+    private var queued: Request?
+    private var actions = [AppAction]()
+    private var actionIndex = 0
+    var actionsForItem: (SearchItem) -> [AppAction] = { launcher.actions(for: $0) }
     var input: String { field.stringValue }
 
     init() {
@@ -93,6 +97,8 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         orderOut(nil)
         field.stringValue = ""
         selection = Selection()
+        actions = []
+        waiting = false
         queued = nil
         queuedMovement = 0
         hint.stringValue = ""
@@ -101,6 +107,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
 
     func windowDidResignKey(_ notification: Notification) { launcher.close() }
     func controlTextDidChange(_ obj: Notification) {
+        if !actions.isEmpty { actions = []; redraw() }
         queued = nil
         queuedMovement = 0
         launcher.search()
@@ -112,40 +119,75 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         selection.replace(items, newQuery: fresh)
         waiting = false
         if queuedMovement != 0 { selection.move(queuedMovement); queuedMovement = 0 }
-        redraw()
-        if let (reveal, copy) = queued {
+        // Keep the action list pinned to the original app during background refreshes.
+        if actions.isEmpty { redraw() }
+        if let request = queued {
             queued = nil
-            accept(reveal, copy)
+            accept(request)
         }
     }
 
     private func redraw() {
         table.reloadData()
+        if !actions.isEmpty {
+            table.scrollRowToVisible(actionIndex)
+            hint.stringValue = "Esc  Back       ↩  Run       Force Quit discards unsaved work"
+            if !actions.contains(where: { $0.kind == .force }) { hint.stringValue = "Esc  Back       ↩  Run" }
+            return
+        }
         if let index = selection.index { table.scrollRowToVisible(index) }
         if selection.items.isEmpty { hint.stringValue = "No matches" }
-        else if selection.current?.target.path != nil {
+        else if selection.current?.isApplication == true {
+            hint.stringValue = "↩  Open       ⌘K  Actions       Esc  Close"
+        } else if selection.current?.target.path != nil {
             hint.stringValue = "↩  Open       ⌘↩  Reveal in Finder       ⌘⇧C  Copy path"
         } else { hint.stringValue = "↑ ↓  Select       ↩  Run       Esc  Close" }
     }
 
-    private func accept(_ reveal: Bool, _ copy: Bool) {
-        if waiting { queued = (reveal, copy); return }
-        guard let row = selection.current, !(reveal || copy) || row.target.path != nil else { NSSound.beep(); return }
-        launcher.choose(row, revealInFinder: reveal, copyPath: copy)
+    private func accept(_ request: Request) {
+        if !actions.isEmpty {
+            switch request {
+            case .actions: actions = []; redraw()
+            case .open: actions[actionIndex].perform()
+            case .reveal, .copy:
+                let kind: AppAction.Kind = request == .reveal ? .reveal : .copy
+                actions.first { $0.kind == kind }?.perform()
+            }
+            return
+        }
+        if waiting { queued = request; return }
+        guard let row = selection.current else { NSSound.beep(); return }
+        if request == .actions {
+            guard row.isApplication else { NSSound.beep(); return }
+            actions = actionsForItem(row)
+            actionIndex = 0
+            redraw()
+            return
+        }
+        guard request == .open || row.target.path != nil else { NSSound.beep(); return }
+        launcher.choose(row, revealInFinder: request == .reveal, copyPath: request == .copy)
     }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
             let cmd = event.modifierFlags.contains(.command)
             switch event.keyCode {
-            case 53: launcher.close(); return
+            case 53:
+                if actions.isEmpty { launcher.close() } else { accept(.actions) }
+                return
+            case 40 where event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command:
+                if !event.isARepeat { accept(.actions) }
+                return
             case 125, 126:
                 let movement = event.keyCode == 125 ? 1 : -1
-                if waiting { queuedMovement += movement }
+                if !actions.isEmpty {
+                    actionIndex = min(actions.count - 1, max(0, actionIndex + movement))
+                    redraw()
+                } else if waiting { queuedMovement += movement }
                 else { selection.move(movement); redraw() }
                 return
-            case 36, 76: accept(cmd, false); return
-            case 8 where cmd && event.modifierFlags.contains(.shift): accept(false, true); return
+            case 36, 76: accept(cmd ? .reveal : .open); return
+            case 8 where cmd && event.modifierFlags.contains(.shift): accept(.copy); return
             default: break
             }
         }
@@ -154,21 +196,26 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
 
     @objc private func clicked() {
         let index = table.clickedRow
+        if !actions.isEmpty {
+            if actions.indices.contains(index) { actions[index].perform() }
+            return
+        }
         guard !waiting, selection.items.indices.contains(index) else { return }
         launcher.choose(selection.items[index])
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { selection.items.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { actions.isEmpty ? selection.items.count : actions.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row index: Int) -> NSView? {
-        let item = selection.items[index]
-        let active = selection.index == index
+        let action = actions.isEmpty ? nil : actions[index]
+        let item = action == nil ? selection.items[index] : nil
+        let active = action == nil ? selection.index == index : actionIndex == index
         let view = NSTableCellView(frame: NSRect(x: 0, y: 0, width: tableColumn?.width ?? 610, height: 43))
         view.wantsLayer = true
         view.layer?.cornerRadius = 8
         if active { view.layer?.backgroundColor = Asimov.raised.cgColor }
         let symbol: String
-        switch item.target {
+        switch item?.target {
         case .window: symbol = "macwindow"
         case .web: symbol = "globe"
         case .copy: symbol = "equal"
@@ -176,27 +223,28 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         default: symbol = "command"
         }
         let icon = NSImageView(frame: NSRect(x: 12, y: 9, width: 25, height: 25))
-        if let path = item.target.path {
+        if let path = item?.target.path {
             icon.image = NSWorkspace.shared.icon(forFile: path)
         } else {
-            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            icon.contentTintColor = active ? Asimov.accent : Asimov.muted
+            icon.image = NSImage(systemSymbolName: action?.kind.symbol ?? symbol, accessibilityDescription: nil)
+            icon.contentTintColor = action?.kind == .force ? .systemRed : (active ? Asimov.accent : Asimov.muted)
         }
         view.addSubview(icon)
-        let detail = label(item.detail, size: 12, color: Asimov.muted)
-        let name = label(item.name, size: 15, color: Asimov.text)
+        let detail = label(action?.detail ?? item?.detail ?? "", size: 12, color: Asimov.muted)
+        let name = label(action?.kind.rawValue ?? item?.name ?? "", size: 15,
+                         color: action?.kind == .force ? .systemRed : Asimov.text)
         let available = view.bounds.width - 74
         let width = min(available - min(available * 0.53, name.intrinsicContentSize.width + 14),
                         ceil(detail.intrinsicContentSize.width) + 18)
         detail.frame = NSRect(x: view.bounds.width - width - 14, y: 12, width: width, height: 18)
         detail.alignment = .right
         detail.lineBreakMode = .byTruncatingMiddle
-        detail.toolTip = item.detail
+        detail.toolTip = detail.stringValue
         view.addSubview(detail)
         name.frame = NSRect(x: 48, y: 11, width: max(0, detail.frame.minX - 60), height: 21)
         name.lineBreakMode = .byTruncatingMiddle
         view.addSubview(name)
-        view.setAccessibilityLabel(item.name + " " + item.detail)
+        view.setAccessibilityLabel(name.stringValue + " " + detail.stringValue)
         return view
     }
 }

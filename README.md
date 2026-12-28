@@ -58,6 +58,9 @@ of Spotlight. Control searches names and parent paths, skipping hidden and build
 
 - Type `gc` for Google Chrome, `control readme` for this project's README, or part of a window
   title. A window result shows its desk. Picking it takes you there.
+- Select an app and press **⌘K** for actions. Click **Quit** to request a normal quit or
+  **Force Quit** to stop a running app immediately. Force Quit can lose unsaved work.
+  Escape or ⌘K returns to the results. Auto Quit always uses a normal quit.
 - Use `a ` to limit results to apps or `f ` for files and folders.
 - Move with the arrows. Return opens a result, Command + Return reveals a file or app in
   Finder, and Command + Shift + C copies its path. Escape cancels.
