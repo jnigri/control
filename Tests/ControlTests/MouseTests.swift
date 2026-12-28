@@ -83,8 +83,8 @@ extension ControlTests {
 
     /// Terminals only take sizes that fit whole lines of text. Moving one is not resizing it.
     @Test func movingAWindowThatDidNotTakeItsExactTileIsNotAResize() {
+        fake.minimums[window(1)] = CGSize(width: 520, height: 300)
         let a = fake.opens(1), b = fake.opens(2)
-        fake.minimums[a] = CGSize(width: 520, height: 300)
         refresh()
         #expect(fake.frames[a] == rect(8, 28, 520, 784))
         fake.drags(a, to: rect(30, 60, 520, 784), pointer: CGPoint(x: 100, y: 70))

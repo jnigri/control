@@ -56,8 +56,8 @@ extension ControlTests {
     }
 
     @Test func anAppThatRefusesToShrinkSticksOutAndNothingElseMoves() {
+        fake.minimums[window(2)] = CGSize(width: 700, height: 300)
         let a = fake.opens(1), b = fake.opens(2)
-        fake.minimums[b] = CGSize(width: 700, height: 300)
         refresh()
         refresh()
         #expect(fake.frames[a] == leftHalf)
@@ -533,6 +533,23 @@ extension ControlTests {
         #expect(desks["2"]!.tiled == [a])
     }
 
+    @Test func focusChangesLeaveSettledTilesAlone() {
+        fake.minimums[window(2)] = CGSize(width: 720, height: 300)
+        let a = fake.opens(1), b = fake.opens(2)
+        fake.frameWrites = []
+        fake.focusReads = 0
+        fake.focus(a)
+        refresh()
+        #expect(fake.focusReads == 1)
+        #expect(fake.frameWrites.isEmpty)
+
+        // A window that moved itself must still snap back.
+        fake.frames[b]!.origin.x += 20
+        refresh()
+        #expect(fake.frameWrites == [b])
+        #expect(fake.frames[b]?.minX == rightHalf.minX)
+    }
+
     @Test func pickingAnotherTileOnTheSameDeskEndsZoom() {
         let a = fake.opens(1), b = fake.opens(2)
         toggleFullscreen()
@@ -583,5 +600,15 @@ extension ControlTests {
         refresh()
         #expect(desks["1"]!.tiled == [a])
         #expect(fake.frames[a] == whole)
+    }
+
+    @Test func aFailedResizeIsRetriedEvenWhenTheOriginIsRight() {
+        let a = fake.opens(1)
+        fake.failedResizes = [a]
+        fake.opens(2)
+        #expect(fake.frames[a] == whole)
+        fake.failedResizes = []
+        refresh()
+        #expect(fake.frames[a] == leftHalf)
     }
 }

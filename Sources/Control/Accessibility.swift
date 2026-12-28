@@ -30,7 +30,7 @@ protocol System: AnyObject {
     /// Take the focus away from every window.
     func unfocus()
     func frame(of window: Window) -> CGRect
-    func setFrame(_ window: Window, _ rect: CGRect)
+    @discardableResult func setFrame(_ window: Window, _ rect: CGRect) -> Bool
     func setPosition(_ window: Window, _ point: CGPoint)
     /// Dialogs, popups and fixed-size windows float. Normal windows tile.
     func shouldFloat(_ window: Window) -> Bool
@@ -150,12 +150,12 @@ final class Mac: System {
     /// macOS only lets a window grow as far as the monitor it is on has room. So the size is set
     /// twice: before the move, in case the window is too big for where it goes, and after it, in
     /// case it could not grow enough where it was (coming from a smaller monitor, say).
-    func setFrame(_ window: Window, _ rect: CGRect) {
+    @discardableResult func setFrame(_ window: Window, _ rect: CGRect) -> Bool {
         var size = rect.size
         let value = AXValueCreate(.cgSize, &size)!
         setAttribute(window, kAXSizeAttribute, value)
         setPosition(window, rect.origin)
-        setAttribute(window, kAXSizeAttribute, value)
+        return setAttribute(window, kAXSizeAttribute, value) == .success
     }
 
     func shouldFloat(_ window: Window) -> Bool {
@@ -216,7 +216,7 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return value
 }
 
-func setAttribute(_ element: AXUIElement, _ name: String, _ value: CFTypeRef) {
+@discardableResult func setAttribute(_ element: AXUIElement, _ name: String, _ value: CFTypeRef) -> AXError {
     AXUIElementSetAttributeValue(element, name as CFString, value)
 }
 

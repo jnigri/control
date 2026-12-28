@@ -41,6 +41,8 @@ final class FakeMac: System {
     var numberless: Set<Window> = []      // macOS does not say their number (missing windows, mostly)
     var checks = 0                        // how often Control asked to look again later
     var focusReads = 0
+    var frameWrites: [Window] = []
+    var failedResizes: Set<Window> = []
     var positionWrites: [Window] = []
     var redraws = 0
     var writes = 0
@@ -60,11 +62,13 @@ final class FakeMac: System {
         frames[window] = CGRect(origin: point, size: old.size)
     }
 
-    func setFrame(_ window: Window, _ rect: CGRect) {
-        guard frames[window] != nil, !fullScreen.contains(window) else { return }
+    @discardableResult func setFrame(_ window: Window, _ rect: CGRect) -> Bool {
+        frameWrites.append(window)
+        guard frames[window] != nil, !fullScreen.contains(window), !failedResizes.contains(window) else { return false }
         let least = minimums[window] ?? .zero
         frames[window] = CGRect(x: rect.minX, y: rect.minY,
                                 width: max(rect.width, least.width), height: max(rect.height, least.height))
+        return true
     }
 
     func shouldFloat(_ window: Window) -> Bool { dialogs.contains(window) }

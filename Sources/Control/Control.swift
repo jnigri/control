@@ -21,9 +21,9 @@ var hidden: [Window: CGRect] = [:]
 /// The monitor frames that the hidden windows were parked for.
 var parkedOn: [CGRect] = []
 
-/// The frame each tiled window really took the last time it was put in place.
-/// Apps may not take the exact frame we ask for, and this tells a later mouse drag apart from that.
-var placed: [Window: CGRect] = [:]
+/// Keep both frames. A terminal may round to whole cells or insist on a minimum size.
+/// A drag starts at the actual frame, and a new split can change the requested one.
+var placed: [Window: (asked: CGRect, took: CGRect)] = [:]
 
 /// Monitors showing a window in macOS's own full screen mode. We leave those alone.
 var covered: Set<CGDirectDisplayID> = []
@@ -298,11 +298,7 @@ func arrange() {
     let shown = visibleDesks()
     for (desk, area) in shown where !isCovered(desk) {
         for (window, rect) in desk.layout(in: area) {
-            hidden[window] = nil
-            mac.setFrame(window, rect)
-            let took = mac.frame(of: window)
-            if took != placed[window] { logPlace(window, on: desk, asked: rect, took: took) }
-            placed[window] = took
+            place(window, on: desk, in: rect)
         }
         for window in desk.floating {
             if let old = hidden.removeValue(forKey: window) {
@@ -325,6 +321,21 @@ func arrange() {
     noteLayout()
     mac.changed()
     logLayout()
+}
+
+/// Check the real frame so a missed drag or a move by macOS still gets repaired.
+/// Give rounding and minimum sizes some slack, but retry failed or incomplete moves.
+private func place(_ window: Window, on desk: Desk, in rect: CGRect) {
+    let wasHidden = hidden.removeValue(forKey: window) != nil
+    if !wasHidden, let last = placed[window], last.asked == rect,
+       abs(last.took.minX - rect.minX) <= 1, abs(last.took.minY - rect.minY) <= 1,
+       last.took.width >= rect.width - 1, last.took.height >= rect.height - 1,
+       mac.frame(of: window) == last.took { return }
+
+    let resized = mac.setFrame(window, rect)
+    let took = mac.frame(of: window)
+    if took != placed[window]?.took { logPlace(window, on: desk, asked: rect, took: took) }
+    placed[window] = resized ? (rect, took) : nil
 }
 
 /// A tiled window took a new frame. When it is not the one asked for, say by how much on each

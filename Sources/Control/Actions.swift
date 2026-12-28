@@ -238,7 +238,7 @@ func dropped(_ window: Window, at pointer: CGPoint) {
     let now = mac.frame(of: window)
     // We move windows too, and the mouse button may be down for something else, like selecting text.
     // A real drag keeps the pointer on the window, and takes a tiled window off the frame we gave it.
-    guard now.insetBy(dx: -20, dy: -20).contains(pointer), placed[window] != now else {
+    guard now.insetBy(dx: -20, dy: -20).contains(pointer), placed[window]?.took != now else {
         log("drop", tag(window, ["did": "nothing: not a drag", "pointer": spot(pointer), "frame": box(now)]))
         return
     }
@@ -249,7 +249,7 @@ func dropped(_ window: Window, at pointer: CGPoint) {
     guard target != nil || screen == nil else { return }
     let under = tile(at: pointer)
 
-    if tiled, desk.fullscreen != window, let before = placed[window],
+    if tiled, desk.fullscreen != window, let before = placed[window]?.took,
        abs(now.width - before.width) > 2 || abs(now.height - before.height) > 2 {
         log("drop", tag(window, ["did": "resize", "pointer": spot(pointer), "from": box(before), "frame": box(now)]))
         desk.resize(window, from: before, to: now, in: home.area)
