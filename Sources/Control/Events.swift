@@ -8,6 +8,19 @@ private var observers: [pid_t: AXObserver] = [:]
 /// The window the user is dragging or resizing with the mouse right now.
 private var dragged: Window?
 
+/// One activation can arrive as several workspace and Accessibility notifications.
+/// Read the latest state once on the next main queue turn. Keys still run immediately.
+private var refreshPending = false
+
+func scheduleRefresh() {
+    guard !refreshPending else { return }
+    refreshPending = true
+    DispatchQueue.main.async {
+        refreshPending = false
+        windowsChanged()
+    }
+}
+
 /// Something changed. In the middle of a mouse drag, wait: tiling now would pull the window
 /// out of the user's hand. The end of the drag catches up.
 func windowsChanged() {
@@ -37,14 +50,14 @@ func watchEvents() {
                           (NSWorkspace.activeSpaceDidChangeNotification, "space")] {
         workspace.addObserver(forName: name, object: nil, queue: .main) { note in
             log(event, appLog(note))
-            windowsChanged()
+            scheduleRefresh()
         }
     }
     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                            object: nil, queue: .main) { _ in
         log("monitors-changed")
         logMonitors()
-        windowsChanged()
+        scheduleRefresh()
         // macOS moves windows about for a moment after: see where they ended up.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { logSnapshot("monitors changed") }
     }
@@ -114,10 +127,9 @@ private var heardCounts: [Heard: Int] = [:]
 private func logHeard(_ element: AXUIElement, _ name: String) {
     guard logSink != nil else { return }
     let heard = Heard(what: name, pid: pid(of: element), window: mac.number(of: element))
-    let app = mac.app(of: element) ?? "?"
     // Something about a window, and not a move: worth a line of its own, at its own time.
     if let window = heard.window, name != kAXWindowMovedNotification, name != kAXWindowResizedNotification {
-        return log("heard", ["what": name, "w": Int(window), "app": app, "pid": Int(heard.pid)])
+        return log("heard", ["what": name, "w": Int(window), "app": mac.app(of: element) ?? "?", "pid": Int(heard.pid)])
     }
     if heardCounts.isEmpty {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -135,7 +147,7 @@ private func logHeard(_ element: AXUIElement, _ name: String) {
 /// An app says something happened to one of its windows.
 private func heard(_ element: AXUIElement, _ name: String) {
     logHeard(element, name)
-    guard name == kAXWindowMovedNotification || name == kAXWindowResizedNotification else { return windowsChanged() }
+    guard name == kAXWindowMovedNotification || name == kAXWindowResizedNotification else { return scheduleRefresh() }
     // A window moves or changes size. With the mouse button down, the user is doing it: wait until
     // they let go. Otherwise it is us, or the app itself, and there is nothing to do.
     if NSEvent.pressedMouseButtons & 1 == 1 {
@@ -146,7 +158,7 @@ private func heard(_ element: AXUIElement, _ name: String) {
 
 /// Windows opening, closing, minimizing, getting focus, moving or changing size, inside each app.
 func watchApps(_ apps: [NSRunningApplication]) {
-    let pids = apps.map(\.processIdentifier)
+    let pids = Set(apps.map(\.processIdentifier))
     for (pid, observer) in observers where !pids.contains(pid) {
         CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
         observers[pid] = nil

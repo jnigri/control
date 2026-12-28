@@ -40,6 +40,7 @@ final class FakeMac: System {
     var pointer = CGPoint(x: 999, y: 819)  // a bottom corner of the main monitor, out of every tile
     var numberless: Set<Window> = []      // macOS does not say their number (missing windows, mostly)
     var checks = 0                        // how often Control asked to look again later
+    var focusReads = 0
     var positionWrites: [Window] = []
     var redraws = 0
     var writes = 0
@@ -48,7 +49,7 @@ final class FakeMac: System {
         open.filter { !unreported.contains($0) && !silent.contains($0) && !minimized.contains($0) }
     }
     var silentApps: Set<pid_t> { Set(silent.map { pid(of: $0) }) }
-    func focusedWindow() -> Window? { focused }
+    func focusedWindow() -> Window? { focusReads += 1; return focused }
     func focus(_ window: Window) { focused = window }
     func unfocus() { focused = nil }
     func frame(of window: Window) -> CGRect { frames[window] ?? .zero }

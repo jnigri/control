@@ -1,4 +1,5 @@
 import CoreGraphics
+import Dispatch
 import Testing
 @testable import Control
 
@@ -547,6 +548,22 @@ extension ControlTests {
         show("2")
         show("1")
         #expect(fake.focused == b)
+    }
+
+    @Test @MainActor func aBurstOfNotificationsReadsTheFinalFocusOnce() async {
+        let a = fake.opens(1), b = fake.opens(2)
+        fake.focusReads = 0
+        for _ in 0..<20 { scheduleRefresh() }
+        fake.focus(a)
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        #expect(lastFocus == a)
+        #expect(fake.focusReads == 1)
+
+        fake.focus(b)
+        scheduleRefresh()
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        #expect(lastFocus == b)
+        #expect(fake.focusReads == 2)
     }
 
     @Test func aWindowAlreadyInViewIsNotParkedOnTheWayBackToItsDesk() {
