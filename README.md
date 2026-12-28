@@ -73,9 +73,10 @@ of Spotlight. Control searches names and parent paths, skipping hidden and build
   title. A window result shows its desk. Picking it takes you there.
 - A green dot marks a running app. Running apps lead partial matches, while exact names
   and aliases stay first.
-- Select an app and press **⌘K** for actions. Click **Quit** to request a normal quit or
-  **Force Quit** to stop a running app immediately. Force Quit can lose unsaved work.
-  Escape or ⌘K returns to the results. Auto Quit always uses a normal quit.
+- Select an app and press **⌘K** to open a small window with its actions at the bottom right.
+  Type to filter them (`fq` finds Force Quit), then press Return. **Quit** requests a normal
+  quit and **Force Quit** stops a running app immediately, which can lose unsaved work.
+  Escape or ⌘K returns to the results as they were. Auto Quit always uses a normal quit.
 - Use `a ` to limit results to apps or `f ` for files and folders.
 - Move with the arrows. Return opens a result, Command + Return reveals a file or app in
   Finder, and Command + Shift + C copies its path. Escape cancels.

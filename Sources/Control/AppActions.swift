@@ -71,6 +71,16 @@ struct AppAction {
     let detail: String
     let perform: () -> Void
 
+    /// The actions that match, best first. An empty query keeps the menu order.
+    static func filter(_ actions: [AppAction], _ text: String) -> [AppAction] {
+        // The "a " and "f " prefixes only mean something in the main search.
+        let query = SearchQuery(text, scoped: false)
+        let hits = actions.enumerated().compactMap { index, action in
+            query.score(SearchItem("", action.kind.rawValue, "", .copy(""))).map { (index, $0, action) }
+        }
+        return hits.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.map(\.2)
+    }
+
     static func menu(for row: SearchItem, running: [RunningApp],
                      choose: @escaping (SearchItem, Bool, Bool) -> Void,
                      quit: @escaping (RunningApp, Bool) -> Void) -> [AppAction] {

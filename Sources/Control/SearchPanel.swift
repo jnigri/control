@@ -1,8 +1,7 @@
 import AppKit
 
 /// A nonactivating panel can accept text while keeping the previous app frontmost.
-final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
-    override var canBecomeKey: Bool { true }
+final class SearchPanel: CardPanel, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
     private static let barHeight: CGFloat = 64
     private static let footerHeight: CGFloat = 38
     private static let maxRows = 8
@@ -17,27 +16,15 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     private var queuedMovement = 0
     private enum Request { case open, reveal, copy, actions }
     private var queued: Request?
-    private var actions = [AppAction]()
-    private var actionIndex = 0
+    let actionPanel = ActionPanel()
     var actionsForItem: (SearchItem) -> [AppAction] = { launcher.actions(for: $0) }
     var input: String { field.stringValue }
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: Self.barHeight),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init(size: NSSize(width: 640, height: Self.barHeight), radius: 16)
         delegate = self
-        isReleasedWhenClosed = false
-        hidesOnDeactivate = false
-        level = .floating
-        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        let card = NSView(frame: contentView!.bounds)
-        card.wantsLayer = true
-        card.layer?.cornerRadius = 16
-        card.layer?.masksToBounds = true
-        contentView = card
+        actionPanel.back = { [weak self] in self?.closeActions() }
+        let card = contentView!
         let icon = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
         icon.contentTintColor = Asimov.accent
         icon.symbolConfiguration = .init(pointSize: 20, weight: .medium)
@@ -109,9 +96,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
             let top = min(area.maxY, area.minY + max(fullHeight, area.height * 0.69))
             setFrameTopLeftPoint(NSPoint(x: area.midX - frame.width / 2, y: top))
         }
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            contentView?.layer?.backgroundColor = Asimov.background.cgColor
-        }
+        paint()
         makeKeyAndOrderFront(nil)
         makeFirstResponder(field)
         outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
@@ -120,6 +105,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
 
     func dismiss() {
+        actionPanel.dismiss()
         if let outside { NSEvent.removeMonitor(outside) }
         outside = nil
         orderOut(nil)
@@ -128,8 +114,8 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
 
     func clearResults() {
+        closeActions()
         selection = Selection()
-        actions = []
         waiting = false
         queued = nil
         queuedMovement = 0
@@ -138,9 +124,12 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         resizeToRows(nil)
     }
 
-    func windowDidResignKey(_ notification: Notification) { launcher.close() }
+    func windowDidResignKey(_ notification: Notification) {
+        if !actionPanel.isOpen { launcher.close() }
+    }
+
     func controlTextDidChange(_ obj: Notification) {
-        if !actions.isEmpty { actions = []; redraw() }
+        closeActions()
         queued = nil
         queuedMovement = 0
         launcher.search()
@@ -152,8 +141,8 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         selection.replace(items, newQuery: fresh)
         waiting = false
         if queuedMovement != 0 { selection.move(queuedMovement); queuedMovement = 0 }
-        // Keep the action list pinned to the original app during background refreshes.
-        if actions.isEmpty { redraw() }
+        // The action window keeps its original app even if a refresh moves or removes the row.
+        redraw()
         if let request = queued {
             queued = nil
             accept(request)
@@ -163,15 +152,13 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     private func redraw() {
         // Resizing the clip view can synchronously ask for newly visible rows.
         table.reloadData()
-        resizeToRows(actions.isEmpty ? selection.items.count : actions.count)
-        if !actions.isEmpty {
-            table.scrollRowToVisible(actionIndex)
-            hint.stringValue = "Esc  Back       ↩  Run       Force Quit discards unsaved work"
-            if !actions.contains(where: { $0.kind == .force }) { hint.stringValue = "Esc  Back       ↩  Run" }
-            return
-        }
+        resizeToRows(selection.items.count)
         if let index = selection.index { table.scrollRowToVisible(index) }
-        if selection.items.isEmpty { hint.stringValue = "No matches" }
+        if actionPanel.isOpen {
+            actionPanel.place(over: frame, below: Self.barHeight, above: Self.footerHeight)
+            hint.stringValue = "Esc  Back     ↩  Run"
+                + (actionPanel.canForceQuit ? "     Force Quit loses unsaved work" : "")
+        } else if selection.items.isEmpty { hint.stringValue = "No matches" }
         else if selection.current?.isApplication == true {
             hint.stringValue = "↩  Open       ⌘K  Actions       Esc  Close"
         } else if selection.current?.target.path != nil {
@@ -180,30 +167,32 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
 
     private func accept(_ request: Request) {
-        if !actions.isEmpty {
-            switch request {
-            case .actions: actions = []; redraw()
-            case .open: actions[actionIndex].perform()
-            case .reveal, .copy:
-                let kind: AppAction.Kind = request == .reveal ? .reveal : .copy
-                actions.first { $0.kind == kind }?.perform()
-            }
-            return
-        }
         if waiting { queued = request; return }
         guard let row = selection.current else { NSSound.beep(); return }
         if request == .actions {
             guard row.isApplication else { NSSound.beep(); return }
-            actions = actionsForItem(row)
-            actionIndex = 0
+            actionPanel.open(actionsForItem(row))
             redraw()
+            if isVisible {
+                addChildWindow(actionPanel, ordered: .above)
+                actionPanel.makeKeyAndOrderFront(nil)
+            }
             return
         }
         guard request == .open || row.target.path != nil else { NSSound.beep(); return }
         launcher.choose(row, revealInFinder: request == .reveal, copyPath: request == .copy)
     }
 
+    private func closeActions() {
+        guard actionPanel.isOpen else { return }
+        actionPanel.dismiss()
+        if isVisible { makeKey() }
+        redraw()
+    }
+
     override func sendEvent(_ event: NSEvent) {
+        // A click on the results behind the action window only goes back to them.
+        if event.type == .leftMouseDown, actionPanel.isOpen { closeActions(); return }
         if event.type == .keyDown, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
             let cmd = event.modifierFlags.contains(.command)
             let commandOnly = event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command
@@ -214,17 +203,14 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
             }
             switch event.keyCode {
             case 53:
-                if actions.isEmpty { launcher.close() } else { accept(.actions) }
+                launcher.close()
                 return
             case 40 where commandOnly:
                 if !event.isARepeat { accept(.actions) }
                 return
             case 125, 126:
                 let movement = event.keyCode == 125 ? 1 : -1
-                if !actions.isEmpty {
-                    actionIndex = min(actions.count - 1, max(0, actionIndex + movement))
-                    redraw()
-                } else if waiting { queuedMovement += movement }
+                if waiting { queuedMovement += movement }
                 else if !selection.items.isEmpty { selection.move(movement); redraw() }
                 return
             case 36, 76: accept(cmd ? .reveal : .open); return
@@ -237,26 +223,21 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
 
     @objc private func clicked() {
         let index = table.clickedRow
-        if !actions.isEmpty {
-            if actions.indices.contains(index) { actions[index].perform() }
-            return
-        }
         guard !waiting, selection.items.indices.contains(index) else { return }
         launcher.choose(selection.items[index])
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { actions.isEmpty ? selection.items.count : actions.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { selection.items.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row index: Int) -> NSView? {
-        let action = actions.isEmpty ? nil : actions[index]
-        let item = action == nil ? selection.items[index] : nil
-        let active = action == nil ? selection.index == index : actionIndex == index
+        let item = selection.items[index]
+        let active = selection.index == index
         let view = NSTableCellView(frame: NSRect(x: 0, y: 0, width: tableColumn?.width ?? 610, height: 43))
         view.wantsLayer = true
         view.layer?.cornerRadius = 8
         if active { view.layer?.backgroundColor = Asimov.raised.cgColor }
         let symbol: String
-        switch item?.target {
+        switch item.target {
         case .window: symbol = "macwindow"
         case .web: symbol = "globe"
         case .copy: symbol = "equal"
@@ -264,16 +245,15 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         default: symbol = "command"
         }
         let icon = NSImageView(frame: NSRect(x: 12, y: 9, width: 25, height: 25))
-        if let path = item?.target.path {
+        if let path = item.target.path {
             icon.image = NSWorkspace.shared.icon(forFile: path)
         } else {
-            icon.image = NSImage(systemSymbolName: action?.kind.symbol ?? symbol, accessibilityDescription: nil)
-            icon.contentTintColor = action?.kind == .force ? .systemRed : (active ? Asimov.accent : Asimov.muted)
+            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            icon.contentTintColor = active ? Asimov.accent : Asimov.muted
         }
         view.addSubview(icon)
-        let detail = label(action?.detail ?? item?.detail ?? "", size: 12, color: Asimov.muted)
-        let name = label(action?.kind.rawValue ?? item?.name ?? "", size: 15,
-                         color: action?.kind == .force ? .systemRed : Asimov.text)
+        let detail = label(item.detail, size: 12, color: Asimov.muted)
+        let name = label(item.name, size: 15, color: Asimov.text)
         let available = view.bounds.width - 74
         let width = min(available - min(available * 0.53, name.intrinsicContentSize.width + 14),
                         ceil(detail.intrinsicContentSize.width) + 18)
@@ -282,7 +262,7 @@ final class SearchPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSource, NS
         detail.lineBreakMode = .byTruncatingMiddle
         detail.toolTip = detail.stringValue
         view.addSubview(detail)
-        let running = item?.isRunning == true
+        let running = item.isRunning
         let nameWidth = max(0, detail.frame.minX - 60 - (running ? 14 : 0))
         name.frame = NSRect(x: 48, y: 11, width: nameWidth, height: 21)
         name.lineBreakMode = .byTruncatingMiddle

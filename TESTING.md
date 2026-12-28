@@ -172,9 +172,10 @@ excluding app discovery, icon loading, screen drawing and opening the result.
   switching the main shortcut. Record results locally, outside the repository.
 - [ ] Search for a partial name shared by two apps. Launch one and repeat the query.
   Check it moves up and has a green dot. Quit it and check the dot disappears.
-- [ ] Search for a disposable app with no unsaved work. Press ⌘K. Only a running app
-  should show Quit and Force Quit. Escape returns to the original results. Reopen actions
-  and click Force Quit. Check that the selected instance closes and no other app does.
+- [ ] Search for a disposable app with no unsaved work. Press ⌘K. A small window
+  opens at the bottom right with the results still behind it. Only a running app should show
+  Quit and Force Quit. Type `fq` to keep only Force Quit. Escape, or a click on the results,
+  goes back with the query intact and ready to type in. Reopen actions and click Force Quit. Check that the selected instance closes and no other app does.
 - [ ] With no searchKey override and ⌘Space free, verify it opens and closes Control.
   With Spotlight or Raycast using it, check the conflict window offers a working fallback.
   Check the menu-only case with both fallback keys taken. Verify the setup button is

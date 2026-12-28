@@ -71,9 +71,9 @@ struct SearchQuery {
     let text: String
     let tokens: [String]
 
-    init(_ raw: String) {
+    init(_ raw: String, scoped: Bool = true) {
         let input = folded(raw)
-        scope = input.hasPrefix("a ") ? .apps : input.hasPrefix("f ") ? .files : .all
+        scope = !scoped ? .all : input.hasPrefix("a ") ? .apps : input.hasPrefix("f ") ? .files : .all
         text = input.dropFirst(scope == .all ? 0 : 2).trimmingCharacters(in: .whitespacesAndNewlines)
         tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
     }
